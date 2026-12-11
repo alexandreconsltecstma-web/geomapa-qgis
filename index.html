@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeoMapa QGIS</title>
+<meta name="description" content="Gere mapas de localização, áreas de influência, uso do solo, hidrografia, relevo, declividade, solos, geologia, clima, qualidade do ar e biomas no navegador e baixe o pacote pronto para o QGIS.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4C21 4 12 13 12 24c0 15 20 36 20 36s20-21 20-36C52 13 43 4 32 4z' fill='%233e5a1e'/%3E%3Ccircle cx='32' cy='24' r='8' fill='%23f5e9c8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.2.1/ol.css">
+<link rel="stylesheet" href="style.css">
+<script>/* embutido no Olinpy: sem o cabeçalho próprio */
+  if (new URLSearchParams(location.search).get("embed") === "1") document.documentElement.classList.add("embed");</script>
+<style>.embed .topo{display:none}</style>
+</head>
+<body>
+<header class="topo">
+  <div class="marca">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4C21 4 12 13 12 24c0 15 20 36 20 36s20-21 20-36C52 13 43 4 32 4z" fill="currentColor"/><circle cx="32" cy="24" r="8" fill="var(--creme)"/></svg>
+    <div><h1>GeoMapa QGIS</h1><p>Mapas técnicos para estudos e licenciamento ambiental</p></div>
+  </div>
+  <nav class="sistema" aria-label="Sistema PA">
+    <a class="link ativo" href="./" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span>Mapas</span></a>
+    <button id="btn-ajuda" class="link" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.6 1.3c0 1.7-2.1 2.1-2.1 3.7M12 17.5v.01"/></svg><span>Como funciona</span></button>
+  </nav>
+</header>
+
+<main class="app">
+  <aside class="painel" aria-label="Configuração do mapa">
+    <section class="bloco">
+      <h2><span class="num">1</span> Local</h2>
+      <form id="form-busca" class="linha">
+        <input id="busca" type="search" placeholder="Buscar endereço ou cidade" autocomplete="off">
+        <button type="submit">Buscar</button>
+      </form>
+      <ul id="resultados" class="resultados" hidden></ul>
+      <div class="duas">
+        <label>Latitude<input id="lat" type="text" inputmode="decimal" placeholder="-9.626778"></label>
+        <label>Longitude<input id="lon" type="text" inputmode="decimal" placeholder="-35.716825"></label>
+      </div>
+      <p class="dica">Ou clique no mapa para marcar o ponto.</p>
+      <label class="check trava"><input id="travar" type="checkbox"> Travar o ponto <span class="dica">(cliques no mapa e buscas não mudam mais o local)</span></label>
+      <label class="arquivo">Carregar KML, KMZ ou GeoJSON (ponto e/ou polígono do lote)
+        <input id="arquivo" type="file" accept=".kml,.kmz,.geojson,.json">
+      </label>
+      <p id="info-local" class="info" aria-live="polite"></p>
+      <div class="projeto-qgis">
+        <p class="sub">Projeto ou camadas do QGIS</p>
+        <label class="arquivo">Abrir .qgz/.qgs (melhor: um .zip com a pasta do projeto), shapefile em .zip, GeoJSON ou KML
+          <input id="projArq" type="file" multiple accept=".qgz,.qgs,.zip,.geojson,.json,.kml,.kmz,.shp,.dbf,.prj,.shx,.cpg"></label>
+        <p class="dica" id="projMsg" aria-live="polite">As camadas abrem com as cores do projeto e entram na legenda, no PDF e no pacote do QGIS.</p>
+        <ul id="projLista" class="proj-lista" hidden></ul>
+      </div>
+      <div class="ada">
+        <p class="sub">ADA – área diretamente afetada</p>
+        <div class="botoes">
+          <button id="btn-ada" type="button">Desenhar ADA</button>
+          <button id="btn-ada-editar" type="button" disabled>Editar vértices</button>
+          <button id="btn-ada-apagar" type="button" disabled>Apagar</button>
+          <button id="btn-ada-kml" type="button" disabled>Baixar KML</button>
+          <button id="btn-ada-utm" type="button" class="largo" disabled>Coordenadas dos vértices (UTM, CSV)</button>
+        </div>
+        <p id="info-ada" class="dica" aria-live="polite">Desenhe o polígono do terreno ou da obra direto no mapa (ou carregue o KML acima).</p>
+      </div>
+    </section>
+
+    <section class="bloco">
+      <h2><span class="num">2</span> Tipo de mapa</h2>
+      <label class="filtro-tipos"><span class="sr">Filtrar tipos de mapa</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="filtro-tipos" type="search" placeholder="Filtrar: solo, água, CAR, acesso…" autocomplete="off"></label>
+      <div class="opcoes" role="radiogroup" aria-label="Tipo de mapa">
+        <p class="grupo">Localização</p>
+        <label><input type="radio" name="modelo" value="localizacao" checked><span><b>Localização</b>Ponto e lote sobre o mapa de ruas</span></label>
+        <label><input type="radio" name="modelo" value="influencia"><span><b>Áreas de influência</b>ADA, AID e AII sobre imagem de satélite; AID e AII em raios a partir do ponto</span></label>
+        <label><input type="radio" name="modelo" value="municipio"><span><b>Situação no município</b>Limite municipal do IBGE e o ponto</span></label>
+        <p class="grupo">Meio físico</p>
+        <label><input type="radio" name="modelo" value="uso"><span><b>Uso e cobertura do solo</b>Sentinel-2, 10 m (2024)</span></label>
+        <label><input type="radio" name="modelo" value="hidrografia"><span><b>Hidrografia</b>Base oficial da ANA, distância ao lote e faixa de 30 m</span></label>
+        <label><input type="radio" name="modelo" value="relevo"><span><b>Hipsometria</b>Altitude do terreno com sombreamento</span></label>
+        <label><input type="radio" name="modelo" value="declividade"><span><b>Declividade</b>Classes de relevo da Embrapa</span></label>
+        <label><input type="radio" name="modelo" value="solos"><span><b>Solos</b>Pedologia do IBGE (SiBCS)</span></label>
+        <label><input type="radio" name="modelo" value="geologia"><span><b>Geologia</b>Unidades litoestratigráficas do SGB</span></label>
+        <p class="grupo">Clima e ar</p>
+        <label><input type="radio" name="modelo" value="koppen"><span><b>Clima (Köppen)</b>Classificação climática e climograma</span></label>
+        <label><input type="radio" name="modelo" value="precipitacao"><span><b>Precipitação</b>Chuva média anual e climograma</span></label>
+        <label><input type="radio" name="modelo" value="temperatura"><span><b>Temperatura</b>Temperatura média anual e climograma</span></label>
+        <label><input type="radio" name="modelo" value="ar"><span><b>Qualidade do ar</b>Aerossóis (NASA) e poluentes no ponto</span></label>
+        <p class="grupo">Meio biótico e áreas protegidas</p>
+        <label><input type="radio" name="modelo" value="biomas"><span><b>Biomas</b>Limites dos biomas do IBGE</span></label>
+        <label><input type="radio" name="modelo" value="protegidas"><span><b>Áreas protegidas</b>Unidades de conservação, terras indígenas e cavernas</span></label>
+        <label><input type="radio" name="modelo" value="prioritarias"><span><b>Áreas prioritárias para conservação</b>MMA (2018): importância biológica e ação indicada</span></label>
+        <p class="grupo">Meio socioeconômico e infraestrutura</p>
+        <label><input type="radio" name="modelo" value="acesso"><span><b>Acesso ao empreendimento</b>Rota desde a sede do município ou a capital, distância e vias</span></label>
+        <label><input type="radio" name="modelo" value="entorno"><span><b>Entorno e receptores sensíveis</b>Escolas, saúde, templos e assistência social no raio escolhido</span></label>
+        <label><input type="radio" name="modelo" value="car"><span><b>Imóveis rurais (CAR)</b>Cadastro Ambiental Rural: imóvel do empreendimento e vizinhos</span></label>
+        <label><input type="radio" name="modelo" value="saneamento"><span><b>Água e esgoto</b>Empresa que atende cada município de Alagoas (BRK, Águas do Sertão, Verde Alagoas, CASAL, SAAE), ETEs e ETAs</span></label>
+      </div>
+      <div id="bloco-tema" class="tema-bloco" hidden>
+        <label>Transparência da camada temática
+          <input id="opacidade" type="range" min="20" max="100" step="5" value="75"></label>
+        <div id="tema-opcoes"></div>
+        <div id="tema-info" aria-live="polite"></div>
+        <button id="btn-clima" type="button" hidden>Baixar climograma (PNG)</button>
+      </div>
+      <div class="duas" id="raios">
+        <label>Raio da AID (m)<input id="raio1" type="number" min="10" step="10" value="100"></label>
+        <label>Raio externo da AII (m)<input id="raio2" type="number" min="20" step="10" value="200"></label>
+      </div>
+      <label>Mapa de fundo
+        <select id="base">
+          <optgroup label="Mapas">
+            <option value="osm">Ruas (OpenStreetMap)</option>
+            <option value="esri_ruas">Ruas (Esri)</option>
+            <option value="claro">Cinza claro (Esri)</option>
+            <option value="carto">Claro colorido (Carto)</option>
+            <option value="carto_escuro">Escuro (Carto)</option>
+            <option value="esri_topo">Topográfico (Esri)</option>
+            <option value="topo">Topográfico (OpenTopoMap)</option>
+          </optgroup>
+          <optgroup label="Satélite">
+            <option value="satelite">Satélite atual (Esri)</option>
+            <option value="wayback">Satélite por ano – histórico Esri 2014 a hoje</option>
+            <option value="sentinel">Sentinel-2 sem nuvens, por ano (10 m)</option>
+            <option value="nasa">NASA MODIS, por dia (regional)</option>
+          </optgroup>
+        </select>
+      </label>
+      <div id="satBloco" class="tema-bloco" hidden>
+        <div id="wbBloco" hidden>
+          <label>Ano / versão da imagem<select id="wbVersao"><option>Carregando versões…</option></select></label>
+          <label class="check" style="margin-top:6px"><input id="wbTodas" type="checkbox"> Mostrar todas as versões (várias por ano)</label>
+        </div>
+        <label id="s2Bloco" hidden>Ano do mosaico Sentinel-2<select id="s2Ano"><option>2025</option><option selected>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option><option>2019</option><option>2018</option><option>2016</option></select></label>
+        <label id="nasaBloco" hidden>Dia da imagem (desde 2000)<input id="nasaData" type="date" min="2000-02-24"></label>
+        <label class="check"><input id="rotulos" type="checkbox"> Nomes de ruas e lugares sobre a imagem</label>
+        <label class="check"><input id="comparar" type="checkbox"> Comparar antes e depois (cortina)</label>
+        <div id="cmpBloco" hidden>
+          <label>Imagem à direita da linha<select id="cmpVersao"></select></label>
+          <label>Posição da linha<input id="cmpPos" type="range" min="5" max="95" value="50"></label>
+        </div>
+        <p class="dica" id="wbInfo" aria-live="polite"></p>
+        <p class="dica">Nuvem na imagem? Escolha outro ano no histórico ou use o Sentinel-2 sem nuvens.</p>
+        <div class="duas"><button type="button" id="gEarth">Ver no Google Earth</button><button type="button" id="gMaps">Google Maps (satélite)</button></div>
+      </div>
+      <label class="check"><input id="mostrar-mun" type="checkbox"> Mostrar limite municipal (IBGE)</label>
+    </section>
+
+    <section class="bloco">
+      <h2><span class="num">3</span> Textos do mapa</h2>
+      <label>Título<input id="titulo" type="text" value="Mapa de localização do empreendimento"></label>
+      <label>Subtítulo<input id="subtitulo" type="text" placeholder="Ex.: Empresa – endereço – cidade/UF"></label>
+      <label>Empreendimento<input id="empreendimento" type="text" placeholder="Nome do empreendimento"></label>
+      <label>Rótulo do ponto<input id="rotulo" type="text" placeholder="Ex.: Loja 425" maxlength="40"></label>
+      <label>Endereço<input id="endereco" type="text" placeholder="Rua, número – bairro, cidade/UF"></label>
+      <div class="duas">
+        <label>Responsável<input id="responsavel" type="text" placeholder="Opcional"></label>
+        <label>Data<input id="data" type="text"></label>
+      </div>
+      <label>Observações (saem no quadro de dados)<textarea id="observacoes" rows="2" maxlength="240" placeholder="Ex.: Mapa elaborado para o RCA – processo nº …"></textarea></label>
+      <details class="personalizar">
+        <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1.1.2-2.2 1.4-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>Personalizar o mapa</summary>
+        <div class="duas">
+          <label>Cor do cabeçalho<input id="p-cabecalho" type="color"></label>
+          <label>Cor da faixa<input id="p-faixa" type="color"></label>
+        </div>
+        <div class="duas">
+          <label>Cor do ponto<input id="p-ponto" type="color"></label>
+          <label>Símbolo do ponto
+            <select id="p-simbolo"><option value="circulo">Círculo</option><option value="quadrado">Quadrado</option><option value="estrela">Estrela</option><option value="triangulo">Triângulo</option></select></label>
+        </div>
+        <label>Tamanho do ponto<input id="p-tamPonto" type="range" min="4" max="14" step="1"></label>
+        <div class="tres">
+          <label>ADA<input id="p-ada" type="color"></label>
+          <label>AID<input id="p-aid" type="color"></label>
+          <label>AII<input id="p-aii" type="color"></label>
+        </div>
+        <label class="arquivo">Logotipo da empresa (PNG ou JPG, sai no cabeçalho)
+          <input id="p-logo" type="file" accept="image/png,image/jpeg"></label>
+        <p class="dica" id="p-logo-info"></p>
+        <button id="p-logo-remover" type="button" hidden>Remover logotipo</button>
+        <label class="check"><input id="p-vertices" type="checkbox"> Numerar os vértices da ADA no mapa (V1, V2…)</label>
+        <fieldset class="elementos"><legend>Elementos do layout</legend>
+          <label class="check"><input id="p-grade" type="checkbox"> Grade de coordenadas</label>
+          <label class="check"><input id="p-norte" type="checkbox"> Seta do norte</label>
+          <label class="check"><input id="p-escala" type="checkbox"> Barra de escala</label>
+          <label class="check"><input id="p-situacao" type="checkbox"> Situação no Brasil</label>
+          <label class="check"><input id="p-referencias" type="checkbox"> Quadro de referências</label>
+        </fieldset>
+        <button id="p-padrao" type="button">Voltar ao padrão</button>
+        <p class="dica">As escolhas ficam salvas neste navegador e valem para o PNG, o PDF e o pacote do QGIS.</p>
+      </details>
+    </section>
+
+    <section class="bloco acoes">
+      <h2><span class="num">4</span> Baixar</h2>
+      <button id="btn-png" class="primario" type="button" disabled>Mapa em PNG</button>
+      <button id="btn-pdf" class="primario" type="button" disabled>Mapa em PDF (A4)</button>
+      <button id="btn-qgis" type="button" disabled>Pacote para o QGIS (.zip)</button>
+      <p id="status" class="info" aria-live="polite">Marque um ponto para habilitar os downloads.</p>
+    </section>
+  </aside>
+
+  <section class="area-mapa">
+    <div id="mapa" class="mapa" tabindex="0" aria-label="Mapa interativo"></div>
+    <p class="rodape-mapa">O enquadramento do mapa baixado é o que aparece aqui: ajuste o zoom antes de baixar.</p>
+  </section>
+</main>
+
+<dialog id="ajuda">
+  <h2>Como funciona</h2>
+  <ol>
+    <li><b>Marque o local:</b> busque um endereço, digite as coordenadas, clique no mapa ou carregue o KML/GeoJSON do lote. Marque <i>Travar o ponto</i> para não mudar o local sem querer. Em <i>Desenhar ADA</i>, clique nos cantos do terreno e dê um duplo clique para fechar (Esc cancela, Backspace desfaz o último vértice).</li>
+    <li><b>Escolha o tipo de mapa</b> e o fundo. No modo "Áreas de influência", os raios da AID e da AII são calculados a partir do ponto. Os mapas temáticos (uso do solo, hidrografia, relevo, declividade, solos, geologia, clima, ar e biomas) já abrem num enquadramento adequado e mostram a legenda e o valor no ponto.</li>
+    <li><b>Preencha os textos</b> e ajuste o zoom: o mapa baixado usa o enquadramento da tela.</li>
+    <li><b>Baixe</b> o mapa pronto (PNG ou PDF A4) ou o <b>pacote para o QGIS</b>.</li>
+  </ol>
+  <h3>Abrindo o pacote no QGIS</h3>
+  <ol>
+    <li>Descompacte o .zip numa pasta.</li>
+    <li>No QGIS (3.22 ou mais novo): <i>Complementos › Terminal Python</i>, botão <i>Mostrar editor</i>.</li>
+    <li>Abra o arquivo <code>gerar_mapa_qgis.py</code> e clique em <i>Executar script</i>.</li>
+    <li>O QGIS carrega as camadas, cria o layout de impressão e salva <code>mapa.pdf</code>, <code>mapa.png</code> e <code>mapa.qgz</code> na pasta.</li>
+  </ol>
+  <p class="dica">Tudo é processado no seu navegador; os dados digitados não são enviados a nenhum servidor deste site. A busca de endereço usa o Nominatim (OpenStreetMap) e os limites vêm da API de malhas do IBGE.</p>
+  <h3>Fontes dos mapas temáticos</h3>
+  <ul class="fontes">
+    <li><b>Uso do solo:</b> Esri / Impact Observatory, Sentinel-2 Land Cover 10 m (2024).</li>
+    <li><b>Hidrografia:</b> ANA – Base Hidrográfica Ottocodificada (trechos e massas d'água) e OpenStreetMap. Com o KML do lote, as distâncias são medidas a partir do limite do lote.</li>
+    <li><b>Áreas protegidas:</b> ICMBio (UCs federais e cavernas do CANIE, via INDE); UCs estaduais/municipais e terras indígenas da base da ANA/SNIRH.</li>
+    <li><b>Hipsometria e declividade:</b> Mapzen Terrain Tiles (SRTM, ~30 m) e Esri World Hillshade; classes de declividade da Embrapa (1979).</li>
+    <li><b>Solos:</b> IBGE, BDiA – Pedologia 1:250.000. <b>Geologia:</b> SGB/CPRM, litoestratigrafia 1:1.000.000.</li>
+    <li><b>Clima:</b> CHELSA v2.1 (1981–2010); climograma com ERA5/Copernicus (1991–2020) via Open-Meteo.</li>
+    <li><b>Saneamento (Alagoas):</b> CASAL – Plano de Negócios 2024 e aditivo do Bloco B de 29/08/2025 (Águas do Sertão); ETEs e ETAs do OpenStreetMap, num raio de 15 km do ponto. Confirme o prestador com a ARSAL antes de citar em documento oficial.</li>
+    <li><b>Áreas prioritárias:</b> MMA, 2ª atualização (Portaria MMA nº 463/2018), via INDE/ICMBio. <b>Imóveis rurais:</b> base pública do SICAR (CAR).</li>
+    <li><b>Acesso:</b> rota calculada pelo OSRM sobre o OpenStreetMap. <b>Entorno:</b> escolas, saúde, templos e assistência social do OpenStreetMap (confirme em campo).</li>
+    <li><b>Qualidade do ar:</b> NASA GIBS (MERRA-2, aerossóis) e CAMS/Copernicus via Open-Meteo. <b>Biomas:</b> IBGE (2019).</li>
+  </ul>
+  <p class="dica">São bases de escala regional: servem para caracterização e não substituem levantamento de campo.</p>
+  <form method="dialog"><button class="primario">Entendi</button></form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/ol@10.2.1/dist/ol.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.1.0/turf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="temas.js"></script>
+<script src="app.js"></script>
+<script src="projetos.js"></script>
+</body>
+</html>
