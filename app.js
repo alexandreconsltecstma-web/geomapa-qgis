@@ -42,6 +42,14 @@ const urlS2 = (ano) => `https://tiles.maps.eox.at/wmts/1.0.0/${ano === 2016 ? "s
 const urlNasa = (dia) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${dia}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
 const fmtDataBR = (s) => (s ? s.split("-").reverse().join("/") : "");
 // descreve um fundo (chave + versão/ano/dia escolhidos) num formato só: url, zoom máximo e crédito
+// GOES-19: imagem de 10 em 10 min; a NASA publica com 30 a 90 min de atraso (ferramentas.js acha a mais nova)
+let goesOffset = 60;
+function horaGoes() {
+  const d = new Date(Date.now() - goesOffset * 60000);
+  d.setUTCSeconds(0, 0); d.setUTCMinutes(Math.floor(d.getUTCMinutes() / 10) * 10);
+  return d.toISOString().replace(".000Z", "Z");
+}
+const fmtHoraGoes = (h) => new Date(h).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 function fundo(k, versao) {
   if (k === "wayback") {
     const v = versao || $("wbVersao")?.value, d = RELEASES_WB.lista?.find((x) => String(x.id) === String(v));
@@ -53,6 +61,18 @@ function fundo(k, versao) {
     return { url: urlS2(ano), max: 14, nome: `Sentinel-2 sem nuvens ${ano}`, rotulo: `Sentinel-2 ${ano}`,
       credito: `Sentinel-2 cloudless ${ano} – s2maps.eu, EOX IT Services GmbH (contém dados Copernicus Sentinel modificados ${ano}; licença ${ano === 2016 ? "CC BY 4.0" : "CC BY-NC-SA 4.0, uso não comercial"})`,
       attr: `Sentinel-2 cloudless ${ano} – s2maps.eu by EOX (Copernicus Sentinel ${ano})` };
+  }
+  if (k === "goes") {
+    const h = horaGoes();
+    return { url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/${h}/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png`, max: 7,
+      nome: `GOES-19 tempo real – ${fmtHoraGoes(h)}`, rotulo: `GOES ${fmtHoraGoes(h)}`,
+      credito: `NASA EOSDIS GIBS – GOES-19 (GOES-East) ABI GeoColor de ${fmtHoraGoes(h)} (atualiza a cada 10 min, ~2 km)`, attr: "Imagem NASA EOSDIS GIBS / NOAA (GOES-19 GeoColor)" };
+  }
+  if (k === "viirs") {
+    const dia = versao || $("nasaData")?.value;
+    return { url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${dia}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`, max: 9,
+      nome: `NOAA-20 VIIRS ${fmtDataBR(dia)}`, rotulo: `VIIRS ${fmtDataBR(dia)}`,
+      credito: `NASA EOSDIS GIBS – NOAA-20 VIIRS cor verdadeira de ${fmtDataBR(dia)} (~375 m)`, attr: "Imagem NASA EOSDIS GIBS (NOAA-20 VIIRS)" };
   }
   if (k === "nasa") {
     const dia = versao || $("nasaData")?.value;
@@ -170,11 +190,12 @@ const mapa = new ol.Map({
 // Nível máximo em que cada fundo tem blocos de verdade. Acima disso o bloco é ampliado (a Esri devolve
 // "Map data not yet available" no satélite acima do nível 18 em boa parte do Brasil).
 const ZOOM_FONTE = { osm: 19, satelite: 18, claro: 16, topo: 17, esri_ruas: 19, esri_topo: 19 };
-const SATELITES = ["satelite", "wayback", "sentinel", "nasa"];
+const SATELITES = ["satelite", "wayback", "sentinel", "nasa", "goes", "viirs"];
 const fundoComp = () => fundo($("base").value === "sentinel" ? "sentinel" : "wayback", $("cmpVersao")?.value);
 async function aplicarBase() {
   const k = $("base").value;
-  $("wbBloco").hidden = k !== "wayback"; $("s2Bloco").hidden = k !== "sentinel"; $("nasaBloco").hidden = k !== "nasa";
+  $("wbBloco").hidden = k !== "wayback"; $("s2Bloco").hidden = k !== "sentinel"; $("nasaBloco").hidden = k !== "nasa" && k !== "viirs";
+  $("goesBloco").hidden = k !== "goes";
   $("satBloco").hidden = !SATELITES.includes(k);
   if (k === "wayback" || $("comparar").checked) await preencherVersoes();
   const b = fundo(k);
@@ -1261,7 +1282,7 @@ mostrarPers();
 /* ── eventos ──────────────────────────────────────────────────────────── */
 
 mapa.on("singleclick", (e) => {
-  if (ada.draw || ada.modify) return;  // cliques do desenho/edição da ADA não movem o ponto
+  if (ada.draw || ada.modify || window.ferramentaAtiva) return;  // cliques do desenho/edição da ADA e das ferramentas de medir não movem o ponto
   const [lon, lat] = ol.proj.toLonLat(e.coordinate);
   definirPonto(lon, lat, "clique");
 });

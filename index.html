@@ -97,10 +97,12 @@
         <p class="grupo">Meio biótico e áreas protegidas</p>
         <label><input type="radio" name="modelo" value="biomas"><span><b>Biomas</b>Limites dos biomas do IBGE</span></label>
         <label><input type="radio" name="modelo" value="protegidas"><span><b>Áreas protegidas</b>Unidades de conservação, terras indígenas e cavernas</span></label>
+        <label><input type="radio" name="modelo" value="prodes"><span><b>Desmatamento (PRODES)</b>INPE: vegetação nativa e ano do desmatamento (30 m)</span></label>
         <label><input type="radio" name="modelo" value="prioritarias"><span><b>Áreas prioritárias para conservação</b>MMA (2018): importância biológica e ação indicada</span></label>
         <p class="grupo">Meio socioeconômico e infraestrutura</p>
         <label><input type="radio" name="modelo" value="acesso"><span><b>Acesso ao empreendimento</b>Rota desde a sede do município ou a capital, distância e vias</span></label>
         <label><input type="radio" name="modelo" value="entorno"><span><b>Entorno e receptores sensíveis</b>Escolas, saúde, templos e assistência social no raio escolhido</span></label>
+        <label><input type="radio" name="modelo" value="queimadas"><span><b>Focos de queimadas</b>INPE, quase em tempo real: últimas 48 h ou 7 dias, distância ao ponto</span></label>
         <label><input type="radio" name="modelo" value="car"><span><b>Imóveis rurais (CAR)</b>Cadastro Ambiental Rural: imóvel do empreendimento e vizinhos</span></label>
         <label><input type="radio" name="modelo" value="saneamento"><span><b>Água e esgoto</b>Empresa que atende cada município de Alagoas (BRK, Águas do Sertão, Verde Alagoas, CASAL, SAAE), ETEs e ETAs</span></label>
       </div>
@@ -132,6 +134,10 @@
             <option value="sentinel">Sentinel-2 sem nuvens, por ano (10 m)</option>
             <option value="nasa">NASA MODIS, por dia (regional)</option>
           </optgroup>
+          <optgroup label="Tempo real">
+            <option value="goes">GOES-19 agora – a cada 10 min (nuvens, regional)</option>
+            <option value="viirs">NOAA-20 VIIRS de hoje/ontem (375 m)</option>
+          </optgroup>
         </select>
       </label>
       <div id="satBloco" class="tema-bloco" hidden>
@@ -141,6 +147,8 @@
         </div>
         <label id="s2Bloco" hidden>Ano do mosaico Sentinel-2<select id="s2Ano"><option>2025</option><option selected>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option><option>2019</option><option>2018</option><option>2016</option></select></label>
         <label id="nasaBloco" hidden>Dia da imagem (desde 2000)<input id="nasaData" type="date" min="2000-02-24"></label>
+        <div id="goesBloco" hidden><p class="dica" id="goesInfo">Imagem de satélite geoestacionário renovada a cada 10 minutos (a NASA publica com 30 a 90 min de atraso). Serve para ver nuvens, fumaça e chuva forte, não detalhes do terreno.</p>
+          <div class="duas"><button type="button" id="goesAtual">Atualizar agora</button><button type="button" id="goesAnim">▶ Animar últimas 3 h</button></div></div>
         <label class="check"><input id="rotulos" type="checkbox"> Nomes de ruas e lugares sobre a imagem</label>
         <label class="check"><input id="comparar" type="checkbox"> Comparar antes e depois (cortina)</label>
         <div id="cmpBloco" hidden>
@@ -242,6 +250,7 @@
     <li><b>Saneamento (Alagoas):</b> CASAL – Plano de Negócios 2024 e aditivo do Bloco B de 29/08/2025 (Águas do Sertão); ETEs e ETAs do OpenStreetMap, num raio de 15 km do ponto. Confirme o prestador com a ARSAL antes de citar em documento oficial.</li>
     <li><b>Áreas prioritárias:</b> MMA, 2ª atualização (Portaria MMA nº 463/2018), via INDE/ICMBio. <b>Imóveis rurais:</b> base pública do SICAR (CAR).</li>
     <li><b>Acesso:</b> rota calculada pelo OSRM sobre o OpenStreetMap. <b>Entorno:</b> escolas, saúde, templos e assistência social do OpenStreetMap (confirme em campo).</li>
+    <li><b>Focos de queimadas:</b> INPE – Programa Queimadas (todos os satélites). <b>Desmatamento:</b> INPE – PRODES/TerraBrasilis. <b>Tempo real:</b> NASA GIBS – GOES-19 GeoColor (10 min) e NOAA-20 VIIRS (diário).</li>
     <li><b>Qualidade do ar:</b> NASA GIBS (MERRA-2, aerossóis) e CAMS/Copernicus via Open-Meteo. <b>Biomas:</b> IBGE (2019).</li>
   </ul>
   <p class="dica">São bases de escala regional: servem para caracterização e não substituem levantamento de campo.</p>
@@ -254,7 +263,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="temas.js"></script>
+<script src="temas_novos.js"></script>
 <script src="app.js"></script>
 <script src="projetos.js"></script>
+<link rel="stylesheet" href="ferramentas.css">
+<script src="ferramentas.js"></script>
 </body>
 </html>
