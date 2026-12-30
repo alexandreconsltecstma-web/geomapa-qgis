@@ -56,6 +56,12 @@
     filme: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
     tabela: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
     copiar: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    poco: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 15h14l-2 6H7z"/>',
+    onda: '<path d="M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M12 3v8M9 8l3 3 3-3"/>',
+    desliza: '<path d="M3 20h18L9 6z"/><path d="M13 13l3 2M15 10l2 1"/>',
+    alerta: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.01"/>',
+    proibido: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+    caverna: '<path d="M3 20c0-9 4-15 9-15s9 6 9 15z"/><path d="M9 20c0-4 1.5-7 3-7s3 3 3 7"/>',
   };
 
   /* ── ações ligadas aos controles que já existem ── */
@@ -75,14 +81,16 @@
     { id: "temas", nome: "Mapas temáticos", grupos: [
       { nome: "Meio físico", itens: [["Uso do solo", "folha", tema("uso"), "", "m:uso"], ["Hidrografia", "agua", tema("hidrografia"), "", "m:hidrografia"],
         ["Hipsometria", "monte", tema("relevo"), "", "m:relevo"], ["Declividade", "decl", tema("declividade"), "", "m:declividade"],
-        ["Solos", "camadas", tema("solos"), "", "m:solos"], ["Geologia", "rocha", tema("geologia"), "", "m:geologia"]] },
+        ["Solos", "camadas", tema("solos"), "", "m:solos"], ["Geologia", "rocha", tema("geologia"), "", "m:geologia"], ["Poços", "poco", tema("pocos"), "", "m:pocos"]] },
+      { nome: "Riscos", itens: [["Inundação", "onda", tema("inundacao"), "", "m:inundacao"], ["Deslizamento", "desliza", tema("deslizamento"), "", "m:deslizamento"],
+        ["Risco geológico", "alerta", tema("risco"), "", "m:risco"]] },
       { nome: "Clima e ar", itens: [["Köppen", "sol", tema("koppen"), "", "m:koppen"], ["Chuva", "chuva", tema("precipitacao"), "", "m:precipitacao"],
         ["Temperatura", "termo", tema("temperatura"), "", "m:temperatura"], ["Ar", "ar", tema("ar"), "", "m:ar"]] },
       { nome: "Meio biótico", itens: [["Biomas", "bioma", tema("biomas"), "", "m:biomas"], ["Áreas protegidas", "escudo", tema("protegidas"), "", "m:protegidas"],
         ["Prioritárias", "estrela", tema("prioritarias"), "", "m:prioritarias"], ["PRODES", "serra", tema("prodes"), "", "m:prodes"],
-        ["Queimadas agora", "fogo", tema("queimadas"), "", "m:queimadas"]] },
+        ["Queimadas agora", "fogo", tema("queimadas"), "", "m:queimadas"], ["Cavernas", "caverna", tema("protegidas")]] },
       { nome: "Socioeconômico", itens: [["Acesso", "rota", tema("acesso"), "", "m:acesso"], ["Entorno", "escola", tema("entorno"), "", "m:entorno"],
-        ["Imóveis CAR", "cerca", tema("car"), "", "m:car"], ["Água e esgoto", "torneira", tema("saneamento"), "", "m:saneamento"]] },
+        ["Imóveis CAR", "cerca", tema("car"), "", "m:car"], ["Embargos", "proibido", tema("embargos"), "", "m:embargos"], ["Água e esgoto", "torneira", tema("saneamento"), "", "m:saneamento"]] },
     ] },
     { id: "imagem", nome: "Imagem", grupos: [
       { nome: "Mapa de fundo", itens: [["Ruas", "ruas", fundoB("osm"), "", "b:osm"], ["Topográfico", "monte", fundoB("esri_topo"), "", "b:esri_topo"], ["Cinza", "mun", fundoB("claro"), "", "b:claro"]] },

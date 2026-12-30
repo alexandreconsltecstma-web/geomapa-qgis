@@ -15,7 +15,7 @@ body.com-faixa .link { height: 28px; font-size: .8rem; }
 .faixa-abas button[aria-selected="true"] { background: var(--painel); color: var(--verde); font-weight: 650; }
 .faixa-dica { margin-left: auto; align-self: center; color: #ffe9a8; font-size: .78rem; padding-right: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .faixa-painel { display: flex; align-items: stretch; gap: 0; padding: 6px 8px 0; min-height: 96px; overflow-x: auto; scrollbar-width: thin; }
-.fgrupo { display: flex; flex-direction: column; border-right: 1px solid var(--borda); padding: 0 8px; flex: none; }
+.fgrupo { display: flex; flex-direction: column; border-right: 1px solid var(--borda); padding: 0 5px; flex: none; }
 .fgrupo:last-child { border-right: 0; }
 .fitens { display: flex; align-items: flex-start; gap: 2px; flex: 1; }
 .fnome { text-align: center; font-size: .7rem; color: var(--fraco); padding: 3px 0 4px; white-space: nowrap; }

@@ -120,3 +120,168 @@ TEMAS.prodes = {
     return v === undefined ? [] : [["PRODES no ponto", classeProdes(Number(v))]];
   },
 };
+
+/* ── camadas WFS oficiais (SGB e ICMBio/INDE): poços, inundação, deslizamento, risco e embargos ── */
+const SGB_WFS = "https://geoservicos.sgb.gov.br/geoserver/ows", INDE_WFS = "https://geoservicos.inde.gov.br/geoserver/ows";
+async function wfsGeo(servidor, tipo, bb, max = 3000, campos) {
+  const q = { service: "WFS", version: "2.0.0", request: "GetFeature", typeNames: tipo, outputFormat: "application/json", srsName: "EPSG:4326",
+    count: String(max), bbox: `${bb[1]},${bb[0]},${bb[3]},${bb[2]},urn:ogc:def:crs:EPSG::4326` };
+  if (campos) q.propertyName = campos;
+  const r = await jsonTempo(`${servidor}?` + new URLSearchParams(q), 50000);
+  return (r.features || []).filter((f) => f.geometry);
+}
+const kmTxt = (d) => (d < 1 ? `${fmtN(Math.round(d * 100) * 10)} m` : `${fmtN(d, 1)} km`);
+// distância (km) do ponto/lote até a feição; 0 quando encosta
+function distRef(f) {
+  const ref = estado.lote || (estado.ponto && turf.point(estado.ponto));
+  if (!ref) return Infinity;
+  try {
+    if (turf.booleanIntersects(ref, f)) return 0;
+    const g = f.geometry.type;
+    if (g.includes("Point")) {
+      const pts = turf.explode(f).features;
+      return Math.min(...pts.map((p) => estado.lote ? turf.pointToPolygonDistance(p, estado.lote, { units: "kilometers" }) : turf.distance(p, ref)));
+    }
+    const linhas = turf.flatten(turf.polygonToLine(f)).features;
+    const pontosRef = estado.lote ? turf.explode(estado.lote).features : [ref];
+    return Math.min(...linhas.flatMap((l) => pontosRef.map((p) => turf.pointToLineDistance(p, l, { units: "kilometers" }))));
+  } catch (e) { return Infinity; }
+}
+// fábrica de tema vetorial: busca no enquadramento, classifica e mostra o mais próximo
+function temaWFS(cfg) {
+  return {
+    nome: cfg.nome, titulo: cfg.titulo, base: cfg.base || "satelite", escala: cfg.escala, raio: true, dinamico: true, vetorial: true, opacidade: cfg.opacidade ?? 1,
+    fonte: cfg.fonte, opcoes: cfg.opcoes,
+    camadas() { return [new ol.layer.Vector({ className: "tema", source: new ol.source.Vector(), style: estiloClasses(cfg.classes), opacity: cfg.opacidade ?? 1 })]; },
+    async atualizar(camadas) {
+      const bb = vistaBBox(0.1);
+      if (bb[2] - bb[0] > (cfg.largura || 0.6)) { camadas[0].getSource().clear(); temaEstado.vetor = null;
+        temaEstado.aviso = `Aproxime o mapa (até uns ${Math.round((cfg.largura || 0.6) * 100)} km de largura) para carregar ${cfg.oque}.`; return; }
+      const chave = `${estado.ponto}|${estado.lote ? turf.area(estado.lote) : 0}`;
+      if (camadas[0].get("bbox") && contem(camadas[0].get("bbox"), bb) && camadas[0].get("chave") === chave) return;
+      const brutos = await wfsGeo(cfg.servidor, cfg.camada, bb, cfg.max || 3000, cfg.campos);
+      const feats = [];
+      for (const f of brutos) {
+        const props = cfg.props(f.properties || {});
+        if (!props) continue;
+        props.dist_km = Math.round(distRef(f) * 1000) / 1000;
+        feats.push(turf.feature(f.geometry, props));
+      }
+      const ordem = cfg.classes.map((c) => c.classe);
+      feats.sort((a, b) => ordem.indexOf(b.properties.classe) - ordem.indexOf(a.properties.classe));   // mais importantes por cima
+      const src = camadas[0].getSource();
+      src.clear(); src.addFeatures(feats.map((f) => fmtGeo.readFeature(f)));
+      camadas[0].set("bbox", bb); camadas[0].set("chave", chave);
+      temaEstado.vetor = feats.length ? vetorQGIS(cfg.classes, feats) : null;
+      temaEstado.aviso = brutos.length >= (cfg.max || 3000) ? "Muitas feições neste enquadramento: aproxime o mapa para ver todas."
+        : feats.length ? "" : cfg.vazio;
+    },
+    async legenda(camadas) {
+      const l = legendaClasses(cfg.classes, camadas[0]);
+      return l.length ? l : [{ ...cfg.classes[0], rotulo: cfg.vazio }];
+    },
+    async info(p, camadas) {
+      const fs = camadas[0].getSource().getFeatures().map((f) => f.getProperties()).sort((a, b) => a.dist_km - b.dist_km);
+      const l = [[cfg.contagem, fmtN(fs.length)]];
+      if (fs.length && (estado.ponto || estado.lote)) l.push(...cfg.resumo(fs));
+      return l;
+    },
+  };
+}
+const porClasse = (fs, CL) => CL.map((c) => [c.rotulo, fs.filter((f) => f.classe === c.classe).length]).filter((x) => x[1]).map((x) => `${x[1]} ${x[0].toLowerCase()}`).join(", ");
+const ondeEsta = () => (estado.lote ? "Na ADA" : "No ponto");
+
+// 1. poços e fontes (SIAGAS)
+const POCO_CLASSES = [
+  { classe: "poco_tubular", rotulo: "Poço tubular", tipo: "bola", fill: "#1f78b4", stroke: "#0b3c5d" },
+  { classe: "poco_outro", rotulo: "Poço amazonas / ponteira / monitoramento", tipo: "bola", fill: "#a6cee3", stroke: "#1f78b4" },
+  { classe: "fonte", rotulo: "Fonte natural (nascente)", tipo: "marca", fill: "#33a02c", stroke: "#1b5e20" },
+];
+TEMAS.pocos = temaWFS({
+  nome: "Poços e fontes (SIAGAS)", titulo: "Poços e fontes de água subterrânea no entorno do empreendimento", escala: 10000, largura: 0.6,
+  servidor: SGB_WFS, camada: "hidrogeologia:siagas", oque: "os poços", max: 4000,
+  fonte: "SGB/CPRM – SIAGAS, Sistema de Informações de Águas Subterrâneas (poços cadastrados)",
+  classes: POCO_CLASSES, contagem: "Poços e fontes no enquadramento", vazio: "Nenhum poço cadastrado no SIAGAS neste enquadramento",
+  props: (p) => {
+    const n = p.natureza_ponto || "";
+    return { classe: /fonte/i.test(n) ? "fonte" : /tubular/i.test(n) || !n ? "poco_tubular" : "poco_outro", nome: p.nome_ponto || "", natureza: n || "não informada",
+      profundidade_m: p.profundidade_m ?? "", vazao_esp: p.vazao_especifica_m ?? "", uso: p.uso_agua || "", aquifero: p.aquifero || "", municipio: p.municipio || "",
+      ficha: p.url || "" };
+  },
+  resumo: (fs) => {
+    const l = [["Tipos", porClasse(fs, POCO_CLASSES)]], f = fs[0];
+    l.push(["Poço mais próximo", `${kmTxt(f.dist_km)} – ${f.natureza}${f.nome ? ` "${f.nome}"` : ""}${f.profundidade_m ? `, ${fmtN(+f.profundidade_m)} m de profundidade` : ""}`]);
+    l.push(["Em até 500 m / 1 km", `${fs.filter((x) => x.dist_km <= 0.5).length} / ${fs.filter((x) => x.dist_km <= 1).length}`]);
+    if (f.aquifero) l.push(["Aquífero (poço mais próximo)", f.aquifero]);
+    if (f.ficha) l.push(["Ficha do poço", f.ficha]);
+    return l;
+  },
+});
+
+// 2 e 3. suscetibilidade a inundação e a deslizamento (cartas do SGB)
+function temaSuscet(id, nome, processo, camada, cores, extra) {
+  const CL = ["Baixa", "Média", "Alta"].map((c, i) => ({ classe: `${id}_${c}`, rotulo: `Suscetibilidade ${c.toLowerCase()} a ${processo}`, tipo: "area", fill: cores[i], stroke: cores[i].slice(0, 7) }));
+  TEMAS[id] = temaWFS({
+    nome, titulo: `Suscetibilidade a ${processo} na região do empreendimento`, escala: 12000, largura: 0.5, opacidade: 0.9,
+    servidor: SGB_WFS, camada, oque: "as áreas suscetíveis", max: 3000,
+    fonte: "SGB/CPRM – Cartas de suscetibilidade a movimentos gravitacionais de massa e inundações (1:25.000)",
+    classes: CL, contagem: "Áreas suscetíveis no enquadramento", vazio: `Sem área mapeada de suscetibilidade a ${processo} aqui (o SGB mapeou só alguns municípios)`,
+    opcoes: `<p class="dica">Mapeamento feito pelo SGB município a município: onde não há carta, o mapa fica vazio. Escala 1:25.000 – não substitui estudo local.</p>`,
+    props: (p) => (p.classe ? { classe: `${id}_${p.classe}`, grau: p.classe, processo: p.processo || processo, municipio: p.municipio || "", ano: p.ano || "" } : null),
+    resumo: (fs) => {
+      const no = fs.filter((f) => f.dist_km === 0), ordem = { Alta: 3, "Média": 2, Baixa: 1 };
+      const l = [[ondeEsta(), no.length ? `suscetibilidade ${no.sort((a, b) => ordem[b.grau] - ordem[a.grau])[0].grau.toLowerCase()}` : "fora das áreas mapeadas como suscetíveis"]];
+      const alta = fs.filter((f) => f.grau === "Alta")[0];
+      if (alta) l.push(["Área de suscetibilidade alta mais próxima", kmTxt(alta.dist_km)]);
+      l.push(["Carta do SGB", `${fs[0].municipio || "—"}${fs[0].ano ? ` (${fs[0].ano})` : ""}`]);
+      if (extra && no.some((f) => f.grau !== "Baixa")) l.push(["Atenção", extra]);
+      return l;
+    },
+  });
+}
+temaSuscet("inundacao", "Suscetibilidade a inundação", "inundação", "gestao-territorial:suscet_inundacao", ["#c6dbefcc", "#6baed6cc", "#08519ccc"],
+  "o local está em área suscetível a inundação: considerar no projeto de drenagem e no estudo de alternativas locacionais.");
+temaSuscet("deslizamento", "Suscetibilidade a deslizamento", "deslizamento", "gestao-territorial:suscet_movimento_de_massa", ["#fee6cecc", "#fd8d3ccc", "#a63603cc"],
+  "o local está em área suscetível a movimentos de massa: avaliar estabilidade de taludes e cortes.");
+
+// 4. setores de risco geológico (áreas com moradias em risco)
+const RISCO_CLASSES = [
+  { classe: "risco_medio", rotulo: "Setor de risco médio", tipo: "area", fill: "rgba(255,213,79,.55)", stroke: "#b28704" },
+  { classe: "risco_alto", rotulo: "Setor de risco alto", tipo: "area", fill: "rgba(245,124,0,.6)", stroke: "#a84300" },
+  { classe: "risco_muito_alto", rotulo: "Setor de risco muito alto", tipo: "area", fill: "rgba(198,40,40,.65)", stroke: "#7f0000", larg: 2 },
+];
+TEMAS.risco = temaWFS({
+  nome: "Setores de risco geológico", titulo: "Setores de risco geológico no entorno do empreendimento", escala: 10000, largura: 0.8,
+  servidor: SGB_WFS, camada: "gestao-territorial:risco_geologico", oque: "os setores de risco", max: 2000,
+  fonte: "SGB/CPRM – Setorização de áreas de risco geológico alto e muito alto (com moradias), por município",
+  classes: RISCO_CLASSES, contagem: "Setores de risco no enquadramento", vazio: "Nenhum setor de risco geológico mapeado neste enquadramento",
+  props: (p) => {
+    const g = (p.grau_risco || "").toLowerCase();
+    const tipos = [...new Set([p.tipolo_g1, p.tipolo_g2, p.tipolo_g3].map((x) => String(x || "").trim()).filter(Boolean))].join(", ");
+    return { classe: g.includes("muito") ? "risco_muito_alto" : g.includes("alto") ? "risco_alto" : "risco_medio", grau: p.grau_risco || "", tipologia: tipos,
+      local: p.local || "", municipio: p.municipio || "", data: (p.data_setor || "").slice(0, 10), pessoas: p.num_pess ?? "", setor: p.num_setor || "" };
+  },
+  resumo: (fs) => {
+    const f = fs[0];
+    return [[ondeEsta(), f.dist_km === 0 ? `dentro de setor de risco ${f.grau.toLowerCase()} (${f.tipologia})` : "fora dos setores de risco mapeados"],
+      ["Setor mais próximo", `${kmTxt(f.dist_km)} – risco ${f.grau.toLowerCase()}, ${f.tipologia || "—"}${f.local ? `, ${f.local}` : ""} (${f.municipio})`],
+      ["Tipos no enquadramento", [...new Set(fs.map((x) => x.tipologia).filter(Boolean))].slice(0, 5).join("; ") || "—"]];
+  },
+});
+
+// 5. áreas embargadas pelo ICMBio (sem nome nem CPF/CNPJ do autuado)
+const EMB_CLASSES = [{ classe: "embargo", rotulo: "Área embargada pelo ICMBio", tipo: "area", fill: "rgba(211,47,47,.35)", stroke: "#b71c1c", larg: 2 }];
+TEMAS.embargos = temaWFS({
+  nome: "Áreas embargadas (ICMBio)", titulo: "Áreas embargadas por infração ambiental no entorno do empreendimento", escala: 15000, largura: 1.2,
+  servidor: INDE_WFS, camada: "ICMBio:embargos_icmbio", oque: "os embargos", max: 2000,
+  campos: "the_geom,numero_ai,tipo_infra,nome_uc,municipio,uf,ano,area",
+  fonte: "ICMBio – Termos de embargo em unidades de conservação federais e entorno, via INDE",
+  opcoes: `<p class="dica">Só embargos do ICMBio (UCs federais e zona de amortecimento). Os do IBAMA e do órgão estadual não estão abertos em mapa: consulte servicos.ibama.gov.br/ctf/publico/areasembargadas.</p>`,
+  classes: EMB_CLASSES, contagem: "Embargos no enquadramento", vazio: "Nenhuma área embargada pelo ICMBio neste enquadramento",
+  props: (p) => ({ classe: "embargo", auto: p.numero_ai || "", infracao: p.tipo_infra || "", uc: p.nome_uc || "", municipio: p.municipio || "", ano: p.ano || "", area: p.area || "" }),
+  resumo: (fs) => {
+    const f = fs[0];
+    return [[ondeEsta(), f.dist_km === 0 ? `ÁREA EMBARGADA (auto ${f.auto}, ${f.ano})` : "fora das áreas embargadas pelo ICMBio"],
+      ["Embargo mais próximo", `${kmTxt(f.dist_km)} – ${f.infracao || "infração ambiental"}${f.uc ? `, ${f.uc}` : ""} (${f.ano || "—"}${f.area ? `, ${f.area}` : ""})`]];
+  },
+});

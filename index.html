@@ -88,6 +88,10 @@
         <label><input type="radio" name="modelo" value="relevo"><span><b>Hipsometria</b>Altitude do terreno com sombreamento</span></label>
         <label><input type="radio" name="modelo" value="declividade"><span><b>Declividade</b>Classes de relevo da Embrapa</span></label>
         <label><input type="radio" name="modelo" value="solos"><span><b>Solos</b>Pedologia do IBGE (SiBCS)</span></label>
+        <label><input type="radio" name="modelo" value="pocos"><span><b>Poços e fontes</b>SIAGAS/SGB: poços cadastrados, profundidade e distância</span></label>
+        <label><input type="radio" name="modelo" value="inundacao"><span><b>Suscetibilidade a inundação</b>Cartas do SGB (1:25.000) nos municípios mapeados</span></label>
+        <label><input type="radio" name="modelo" value="deslizamento"><span><b>Suscetibilidade a deslizamento</b>Cartas do SGB de movimentos de massa</span></label>
+        <label><input type="radio" name="modelo" value="risco"><span><b>Setores de risco geológico</b>SGB: áreas com moradias em risco alto e muito alto</span></label>
         <label><input type="radio" name="modelo" value="geologia"><span><b>Geologia</b>Unidades litoestratigráficas do SGB</span></label>
         <p class="grupo">Clima e ar</p>
         <label><input type="radio" name="modelo" value="koppen"><span><b>Clima (Köppen)</b>Classificação climática e climograma</span></label>
@@ -103,6 +107,7 @@
         <label><input type="radio" name="modelo" value="acesso"><span><b>Acesso ao empreendimento</b>Rota desde a sede do município ou a capital, distância e vias</span></label>
         <label><input type="radio" name="modelo" value="entorno"><span><b>Entorno e receptores sensíveis</b>Escolas, saúde, templos e assistência social no raio escolhido</span></label>
         <label><input type="radio" name="modelo" value="queimadas"><span><b>Focos de queimadas</b>INPE, quase em tempo real: últimas 48 h ou 7 dias, distância ao ponto</span></label>
+        <label><input type="radio" name="modelo" value="embargos"><span><b>Áreas embargadas</b>ICMBio: embargos em UCs federais e entorno</span></label>
         <label><input type="radio" name="modelo" value="car"><span><b>Imóveis rurais (CAR)</b>Cadastro Ambiental Rural: imóvel do empreendimento e vizinhos</span></label>
         <label><input type="radio" name="modelo" value="saneamento"><span><b>Água e esgoto</b>Empresa que atende cada município de Alagoas (BRK, Águas do Sertão, Verde Alagoas, CASAL, SAAE), ETEs e ETAs</span></label>
       </div>
@@ -250,6 +255,7 @@
     <li><b>Saneamento (Alagoas):</b> CASAL – Plano de Negócios 2024 e aditivo do Bloco B de 29/08/2025 (Águas do Sertão); ETEs e ETAs do OpenStreetMap, num raio de 15 km do ponto. Confirme o prestador com a ARSAL antes de citar em documento oficial.</li>
     <li><b>Áreas prioritárias:</b> MMA, 2ª atualização (Portaria MMA nº 463/2018), via INDE/ICMBio. <b>Imóveis rurais:</b> base pública do SICAR (CAR).</li>
     <li><b>Acesso:</b> rota calculada pelo OSRM sobre o OpenStreetMap. <b>Entorno:</b> escolas, saúde, templos e assistência social do OpenStreetMap (confirme em campo).</li>
+    <li><b>Poços, inundação, deslizamento e risco geológico:</b> Serviço Geológico do Brasil (SIAGAS e cartas de suscetibilidade/setorização de risco). <b>Embargos:</b> ICMBio via INDE.</li>
     <li><b>Focos de queimadas:</b> INPE – Programa Queimadas (todos os satélites). <b>Desmatamento:</b> INPE – PRODES/TerraBrasilis. <b>Tempo real:</b> NASA GIBS – GOES-19 GeoColor (10 min) e NOAA-20 VIIRS (diário).</li>
     <li><b>Qualidade do ar:</b> NASA GIBS (MERRA-2, aerossóis) e CAMS/Copernicus via Open-Meteo. <b>Biomas:</b> IBGE (2019).</li>
   </ul>
