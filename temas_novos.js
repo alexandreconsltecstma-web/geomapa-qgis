@@ -40,7 +40,7 @@ TEMAS.queimadas = {
   base: "satelite", escala: 25000, raio: true, dinamico: true, vetorial: true, opacidade: 1,
   fonte: "INPE – Programa Queimadas (BDQueimadas), focos de calor de todos os satélites, atualizado ao longo do dia",
   opcoes: `<label>Período<select id="opFocos"><option value="2" selected>Últimas 48 horas</option><option value="7">Últimos 7 dias</option></select></label>
-    <p class="dica">Foco de calor é a detecção de fogo pelo satélite (pixel de ~375 m a 4 km). Confirme no local.</p>`,
+    <p class="dica">Foco de calor é a detecção de calor pelo satélite (pixel de ~375 m a 4 km), não é incêndio confirmado. Confirme no local.</p>`,
   camadas() { return [new ol.layer.Vector({ className: "tema", source: new ol.source.Vector(), style: estiloClasses(FOCO_CLASSES) })]; },
   async atualizar(camadas) {
     const dias = Number(document.getElementById("opFocos")?.value || 2);
@@ -60,8 +60,8 @@ TEMAS.queimadas = {
     feats.sort((a, b) => b.properties.horas - a.properties.horas);   // mais recentes por cima
     const src = camadas[0].getSource();
     src.clear(); src.addFeatures(feats.map((f) => fmtGeo.readFeature(f)));
-    temaEstado.vetor = vetorQGIS(FOCO_CLASSES, feats);
-    temaEstado.aviso = todos.length ? "" : "O INPE não respondeu agora; tente de novo em instantes.";
+    if (camadas !== temaCamadas) return; temaEstado.vetor = vetorQGIS(FOCO_CLASSES, feats);
+    if (camadas !== temaCamadas) return; temaEstado.aviso = todos.length ? "" : "O INPE não respondeu agora; tente de novo em instantes.";
   },
   async legenda(camadas) {
     const l = legendaClasses(FOCO_CLASSES, camadas[0]);
@@ -155,11 +155,14 @@ function temaWFS(cfg) {
     camadas() { return [new ol.layer.Vector({ className: "tema", source: new ol.source.Vector(), style: estiloClasses(cfg.classes), opacity: cfg.opacidade ?? 1 })]; },
     async atualizar(camadas) {
       const bb = vistaBBox(0.1);
-      if (bb[2] - bb[0] > (cfg.largura || 0.6)) { camadas[0].getSource().clear(); temaEstado.vetor = null;
-        temaEstado.aviso = `Aproxime o mapa (até uns ${Math.round((cfg.largura || 0.6) * 100)} km de largura) para carregar ${cfg.oque}.`; return; }
+      if (bb[2] - bb[0] > (cfg.largura || 0.6)) { camadas[0].getSource().clear(); camadas[0].unset("bbox"); if (camadas !== temaCamadas) return; temaEstado.vetor = null;
+        if (camadas !== temaCamadas) return; temaEstado.aviso = `Aproxime o mapa (até uns ${Math.round((cfg.largura || 0.6) * 100)} km de largura) para carregar ${cfg.oque}.`; return; }
       const chave = `${estado.ponto}|${estado.lote ? turf.area(estado.lote) : 0}`;
       if (camadas[0].get("bbox") && contem(camadas[0].get("bbox"), bb) && camadas[0].get("chave") === chave) return;
-      const brutos = await wfsGeo(cfg.servidor, cfg.camada, bb, cfg.max || 3000, cfg.campos);
+      let brutos;
+      try { brutos = await wfsGeo(cfg.servidor, cfg.camada, bb, cfg.max || 3000, cfg.campos); }
+      catch (e) { camadas[0].unset("bbox"); throw e; }
+      if (camadas !== temaCamadas) return;
       const feats = [];
       for (const f of brutos) {
         const props = cfg.props(f.properties || {});
@@ -172,8 +175,8 @@ function temaWFS(cfg) {
       const src = camadas[0].getSource();
       src.clear(); src.addFeatures(feats.map((f) => fmtGeo.readFeature(f)));
       camadas[0].set("bbox", bb); camadas[0].set("chave", chave);
-      temaEstado.vetor = feats.length ? vetorQGIS(cfg.classes, feats) : null;
-      temaEstado.aviso = brutos.length >= (cfg.max || 3000) ? "Muitas feições neste enquadramento: aproxime o mapa para ver todas."
+      if (camadas !== temaCamadas) return; temaEstado.vetor = feats.length ? vetorQGIS(cfg.classes, feats) : null;
+      if (camadas !== temaCamadas) return; temaEstado.aviso = brutos.length >= (cfg.max || 3000) ? "Muitas feições neste enquadramento: aproxime o mapa para ver todas."
         : feats.length ? "" : cfg.vazio;
     },
     async legenda(camadas) {
@@ -195,7 +198,7 @@ const ondeEsta = () => (estado.lote ? "Na ADA" : "No ponto");
 const POCO_CLASSES = [
   { classe: "poco_tubular", rotulo: "Poço tubular", tipo: "bola", fill: "#1f78b4", stroke: "#0b3c5d" },
   { classe: "poco_outro", rotulo: "Poço amazonas / ponteira / monitoramento", tipo: "bola", fill: "#a6cee3", stroke: "#1f78b4" },
-  { classe: "fonte", rotulo: "Fonte natural (nascente)", tipo: "marca", fill: "#33a02c", stroke: "#1b5e20" },
+  { classe: "fonte", rotulo: "Fonte natural (cadastro SIAGAS)", tipo: "marca", fill: "#33a02c", stroke: "#1b5e20" },
 ];
 TEMAS.pocos = temaWFS({
   nome: "Poços e fontes (SIAGAS)", titulo: "Poços e fontes de água subterrânea no entorno do empreendimento", escala: 10000, largura: 0.6,
@@ -214,6 +217,7 @@ TEMAS.pocos = temaWFS({
     l.push(["Em até 500 m / 1 km", `${fs.filter((x) => x.dist_km <= 0.5).length} / ${fs.filter((x) => x.dist_km <= 1).length}`]);
     if (f.aquifero) l.push(["Aquífero (poço mais próximo)", f.aquifero]);
     if (f.ficha) l.push(["Ficha do poço", f.ficha]);
+    l.push(["Lembrete", "poço novo ou captação existente precisa de outorga de direito de uso (Lei 9.433/1997) no órgão gestor de recursos hídricos"]);
     return l;
   },
 });
@@ -222,7 +226,7 @@ TEMAS.pocos = temaWFS({
 function temaSuscet(id, nome, processo, camada, cores, extra) {
   const CL = ["Baixa", "Média", "Alta"].map((c, i) => ({ classe: `${id}_${c}`, rotulo: `Suscetibilidade ${c.toLowerCase()} a ${processo}`, tipo: "area", fill: cores[i], stroke: cores[i].slice(0, 7) }));
   TEMAS[id] = temaWFS({
-    nome, titulo: `Suscetibilidade a ${processo} na região do empreendimento`, escala: 12000, largura: 0.5, opacidade: 0.9,
+    nome, titulo: `Suscetibilidade a ${processo} na região do empreendimento`, escala: 12000, largura: 0.7, opacidade: 0.9,
     servidor: SGB_WFS, camada, oque: "as áreas suscetíveis", max: 3000,
     fonte: "SGB/CPRM – Cartas de suscetibilidade a movimentos gravitacionais de massa e inundações (1:25.000)",
     classes: CL, contagem: "Áreas suscetíveis no enquadramento", vazio: `Sem área mapeada de suscetibilidade a ${processo} aqui (o SGB mapeou só alguns municípios)`,
@@ -276,7 +280,7 @@ TEMAS.embargos = temaWFS({
   servidor: INDE_WFS, camada: "ICMBio:embargos_icmbio", oque: "os embargos", max: 2000,
   campos: "the_geom,numero_ai,tipo_infra,nome_uc,municipio,uf,ano,area",
   fonte: "ICMBio – Termos de embargo em unidades de conservação federais e entorno, via INDE",
-  opcoes: `<p class="dica">Só embargos do ICMBio (UCs federais e zona de amortecimento). Os do IBAMA e do órgão estadual não estão abertos em mapa: consulte servicos.ibama.gov.br/ctf/publico/areasembargadas.</p>`,
+  opcoes: `<p class="dica">O mapa não substitui consulta nem certidão no órgão (Decreto 6.514/2008). Só embargos do ICMBio (UCs federais e zona de amortecimento). Os do IBAMA e do órgão estadual não estão abertos em mapa: consulte servicos.ibama.gov.br/ctf/publico/areasembargadas.</p>`,
   classes: EMB_CLASSES, contagem: "Embargos no enquadramento", vazio: "Nenhuma área embargada pelo ICMBio neste enquadramento",
   props: (p) => ({ classe: "embargo", auto: p.numero_ai || "", infracao: p.tipo_infra || "", uc: p.nome_uc || "", municipio: p.municipio || "", ano: p.ano || "", area: p.area || "" }),
   resumo: (fs) => {

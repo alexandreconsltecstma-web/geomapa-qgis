@@ -10,7 +10,8 @@ mapa.getLayers().insertAt(mapa.getLayers().getArray().indexOf(grupoTema) + 1, gr
 
 const LIB_PROJ = { shp: "https://cdnjs.cloudflare.com/ajax/libs/shpjs/4.0.4/shp.min.js", proj4: "https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js" };
 const libProj = {};
-const carregar = (n) => libProj[n] ||= new Promise((ok, erro) => { const s = document.createElement("script"); s.src = LIB_PROJ[n]; s.onload = ok; s.onerror = () => erro(new Error(`não carregou ${n}`)); document.head.appendChild(s); });
+const carregar = (n) => libProj[n] ||= new Promise((ok, erro) => { const s = document.createElement("script"); s.src = LIB_PROJ[n]; s.onload = ok;
+  s.onerror = () => { libProj[n] = null; s.remove(); erro(new Error(`não carregou ${n} (sem internet?); tente de novo`)); }; document.head.appendChild(s); });
 
 // SIRGAS 2000 / UTM (fusos 18S a 25S) e geográficas, para GeoJSON exportado em projeção
 async function reprojetarSeNecessario(gj) {
@@ -81,9 +82,14 @@ function estiloCamada(c) {
 /* ── leitura dos arquivos ──────────────────────────────────────────── */
 async function lerVetor(nome, obterBytes) {
   const ext = nome.toLowerCase().split(".").pop();
-  if (ext === "geojson" || ext === "json") return reprojetarSeNecessario(JSON.parse(new TextDecoder().decode(await obterBytes(nome))));
+  if (ext === "geojson" || ext === "json") {
+    let gj = JSON.parse(new TextDecoder().decode(await obterBytes(nome)));
+    if (gj && gj.type === "Feature") gj = { type: "FeatureCollection", features: [gj] };
+    else if (gj && gj.type && gj.coordinates) gj = { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: gj }] };   // geometria solta
+    return reprojetarSeNecessario(gj);
+  }
   if (ext === "kml") return toGeoJSON.kml(new DOMParser().parseFromString(new TextDecoder().decode(await obterBytes(nome)), "text/xml"));
-  if (ext === "kmz") { const z = await JSZip.loadAsync(await obterBytes(nome)); const k = Object.values(z.files).find((f) => /\.kml$/i.test(f.name)); return toGeoJSON.kml(new DOMParser().parseFromString(await k.async("string"), "text/xml")); }
+  if (ext === "kmz") { const z = await JSZip.loadAsync(await obterBytes(nome)); const k = Object.values(z.files).find((f) => /\.kml$/i.test(f.name)); if (!k) throw new Error("O KMZ não tem arquivo KML dentro"); return toGeoJSON.kml(new DOMParser().parseFromString(await k.async("string"), "text/xml")); }
   if (ext === "shp") {
     await carregar("shp");
     const baseN = nome.slice(0, -4);
@@ -162,11 +168,14 @@ async function abrirArquivos(lista) {
   return { novas, avisos, nomeProjeto };
 }
 
+// cor vinda de arquivo do QGIS: só aceita #hex ou rgb()/rgba() (evita injetar texto no atributo style)
+const corSeg = (v) => /^#?[0-9a-f]{3,8}$|^rgba?\([\d\s.,%]+\)$/i.test(String(v || "")) ? v : "#888";
+
 /* ── painel ────────────────────────────────────────────────────────── */
 function listarProjeto() {
   const ul = $("projLista");
   ul.innerHTML = PROJ.camadas.slice().reverse().map((c) => `<li><label class="check"><input type="checkbox" data-pv="${c.id}"${c.camada.getVisible() ? " checked" : ""}>
-    <span class="sw" style="background:${c.tipo === "tiles" ? "linear-gradient(135deg,#6b8,#357)" : (c.estilo?.unico?.fill || c.estilo?.classes?.[0]?.fill || c.cor)}"></span>${esc(c.nome)}</label>
+    <span class="sw" style="background:${c.tipo === "tiles" ? "linear-gradient(135deg,#6b8,#357)" : corSeg(c.estilo?.unico?.fill || c.estilo?.classes?.[0]?.fill || c.cor)}"></span>${esc(c.nome)}</label>
     <span class="acoes-proj">${c.tipo === "vetor" ? `<button type="button" data-pz="${c.id}" title="Enquadrar">⌖</button>` : ""}<button type="button" data-px="${c.id}" title="Tirar do mapa">×</button></span></li>`).join("");
   ul.hidden = !PROJ.camadas.length;
   if (typeof atualizarLegendaMapa === "function") atualizarLegendaMapa();

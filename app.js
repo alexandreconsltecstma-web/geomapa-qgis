@@ -308,8 +308,8 @@ function nomesAreas() {
   const [r1, r2] = raios();
   return {
     ada: estado.lote ? `ADA – área do empreendimento (${textoArea(estado.lote)})` : "ADA – área do empreendimento",
-    aid: `AID – raio de ${r1} m a partir do ponto`,
-    aii: `AII – faixa de ${r1} a ${r2} m do ponto`,
+    aid: `Área de influência direta (AID) – raio de ${r1} m (ilustrativo)`,
+    aii: `Área de influência indireta (AII) – faixa de ${r1} a ${r2} m (ilustrativo)`,
   };
 }
 
@@ -335,6 +335,7 @@ function status(txt, erro) {
   $("status").classList.toggle("erro", !!erro);
 }
 
+let seqPonto = 0;   // só a resposta do último clique vale (cliques rápidos não trocam o município)
 async function definirPonto(lon, lat, origem) {
   if (estado.travado && !["arquivo", "ada", "restaurar"].includes(origem)) { avisoTrava(); return; }
   if (!isFinite(lon) || !isFinite(lat) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
@@ -349,12 +350,16 @@ async function definirPonto(lon, lat, origem) {
   $("info-local").textContent = "Procurando o município…";
   estado.municipio = null;
   desenhar(origem !== "clique");
+  const seq = ++seqPonto;
   try {
-    estado.municipio = await acharMunicipio(estado.ponto);
+    const m = await acharMunicipio(estado.ponto);
+    if (seq !== seqPonto) return;
+    estado.municipio = m;
     $("info-local").textContent = estado.municipio
       ? `Município: ${estado.municipio.nome}/${estado.municipio.uf}`
       : "Fora do território brasileiro: o limite municipal não estará disponível.";
   } catch (e) {
+    if (seq !== seqPonto) return;
     $("info-local").textContent = "Não foi possível consultar o IBGE agora; o mapa funciona sem o limite municipal.";
   }
   desenhar(origem !== "clique" && (modelo() === "municipio" || !!TEMAS[modelo()]));
@@ -381,9 +386,12 @@ async function acharMunicipio([lon, lat]) {
   if (!uf) return null;
   const cod = uf.properties.codarea;
   if (!cache.mun[cod]) {
-    cache.mun[cod] = await json(`${IBGE}/v3/malhas/estados/${cod}?formato=application/vnd.geo%2Bjson&intrarregiao=municipio&qualidade=intermediaria`);
-    const nomes = await json(`${IBGE}/v1/localidades/estados/${cod}/municipios`);
+    // grava no cache só quando a malha E os nomes chegaram (senão o município aparecia como código até recarregar)
+    const [malha, nomes] = await Promise.all([
+      json(`${IBGE}/v3/malhas/estados/${cod}?formato=application/vnd.geo%2Bjson&intrarregiao=municipio&qualidade=intermediaria`),
+      json(`${IBGE}/v1/localidades/estados/${cod}/municipios`)]);
     for (const m of nomes) cache.nomes[String(m.id)] = { nome: m.nome, uf: m.microrregiao?.mesorregiao?.UF?.sigla || "" };
+    cache.mun[cod] = malha;
   }
   const f = cache.mun[cod].features.find((x) => turf.booleanPointInPolygon(pt, x));
   if (!f) return null;
@@ -434,8 +442,9 @@ async function lerArquivo(arq) {
   const poli = feats.find((f) => /Polygon/.test(f.geometry.type));
   const pt = feats.find((f) => f.geometry.type === "Point");
   if (!poli && !pt) throw new Error("O arquivo não tem ponto nem polígono");
-  estado.lote = poli ? turf.feature(poli.geometry, { nome: "Lote" }) : null;
   const c = pt ? pt.geometry.coordinates : turf.centroid(poli).geometry.coordinates;
+  if (!c || !isFinite(c[0]) || !isFinite(c[1]) || Math.abs(c[1]) > 90 || Math.abs(c[0]) > 180) throw new Error("as coordenadas do arquivo são inválidas");
+  estado.lote = poli ? turf.feature(poli.geometry, { nome: "Lote" }) : null;
   const desc = [poli ? "polígono do lote" : null, pt ? "ponto" : "ponto no centro do lote"].filter(Boolean).join(" e ");
   await definirPonto(c[0], c[1], "arquivo");
   $("info-local").textContent = `Arquivo carregado (${desc}). ` + $("info-local").textContent;
@@ -461,7 +470,8 @@ function renderizarMapa(larguraPx, alturaPx, soTema) {
     // relevo e imagens grandes podem demorar: após 120 s segue com o que já foi desenhado (alguns blocos podem faltar)
     let compor = null;
     const timeout = setTimeout(() => {
-      if (compor) { console.warn("exportação: o fundo não terminou de carregar em 120 s; seguindo com o que já foi desenhado"); compor(); }
+      if (compor) { console.warn("exportação: o fundo não terminou de carregar em 120 s; seguindo com o que já foi desenhado");
+        status("Algumas partes do fundo não carregaram; o mapa pode sair com falhas. Tente de novo.", true); compor(); }
       else { restaurar(); reject(new Error("O fundo do mapa demorou demais para carregar.")); }
     }, 120000);
     exportando = true;  // o redimensionamento da exportação não deve recarregar o tema
@@ -731,12 +741,15 @@ async function montarLayout() {
   caixa(ctx, px, 155, pw, 47, "#f7f5ec");
   const lat = estado.ponto[1], lon = estado.ponto[0];
   const linhas = [
-    ["Empreendimento", $("empreendimento").value], ["Endereço", $("endereco").value],
-    ["Coordenadas", `${dms(lat, "lat")} / ${dms(lon, "lon")}`],
+    ["Empreendimento", $("empreendimento").value.trim() || "(não informado)"], ["Endereço", $("endereco").value],
+    ["Coordenadas", `${dms(lat, "lat")} / ${dms(lon, "lon")}` + (window.utmSirgas ? (() => { const u = window.utmSirgas(lon, lat);
+      return ` · UTM ${u.z}${u.h} E ${fmtN(Math.round(u.E))} N ${fmtN(Math.round(u.N))}`; })() : "")],
     ["Município", estado.municipio ? `${estado.municipio.nome}/${estado.municipio.uf}` : ""],
     ...(temaEstado.id ? temaEstado.info.slice(0, 2) : []),
     ["Observações", $("observacoes").value.trim()],
-    ["Responsável", $("responsavel").value], ["Data", $("data").value],
+    ["Responsável", $("responsavel").value.trim() || "(não informado)"], ["Data", $("data").value],
+    ...(["queimadas"].includes(temaEstado.id) || ["goes", "viirs"].includes($("base").value)
+      ? [["Consulta aos dados em tempo real", new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })]] : []),
   ].filter(([, v]) => v);
   let ty = 157 * MM;
   for (const [r, v] of linhas) {
@@ -748,7 +761,8 @@ async function montarLayout() {
     partes.forEach((t, i) => ctx.fillText(t, (px + 2) * MM + (i ? 0 : w), ty + i * 3.1 * MM));
     ty += partes.length * 3.1 * MM + 0.4 * MM;
   }
-  const fontes = `Sistema de referência: WGS 84 / Pseudo-Mercator (EPSG:3857) na imagem; coordenadas geográficas. ` +
+  const fontes = `Visualização em Web Mercator; coordenadas geográficas em SIRGAS 2000 e ponto também em UTM SIRGAS 2000. ` +
+    `Ausência de feição no mapa não é ausência em campo: o mapa subsidia e não substitui a vistoria nem o termo de referência do órgão. ` +
     (pers.referencias ? "Fontes no quadro de referências. Gerado com GeoMapa QGIS." : "") +
     (pers.referencias ? "" : (temaEstado.id ? `Tema: ${TEMAS[temaEstado.id].fonte}. ` : "") +
     `Fundo: ${creditoFundo()}` + (camadas.municipio.getSource().getFeatures().length ? "; limite municipal: IBGE" : "") +
@@ -830,9 +844,11 @@ function cortar(ctx, t, larg) {
 }
 
 function nomeArquivo(ext) {
-  const base = ($("empreendimento").value || $("titulo").value || "mapa").normalize("NFD")
-    .replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 50) || "mapa";
-  return `${base}.${ext}`;
+  // municipio_tema_aaaammdd (ou o nome do empreendimento, se preenchido)
+  const limpa = (t, n) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, n);
+  const d = new Date(), dia = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  const partes = [limpa($("empreendimento").value, 30) || limpa(estado.municipio?.nome, 30), limpa(temaEstado.id || modelo(), 20), dia].filter(Boolean);
+  return `${partes.join("_") || "mapa"}.${ext}`;
 }
 
 function baixar(blob, nome) {
@@ -881,7 +897,7 @@ async function exportarQGIS() {
     zip.file("camadas/aid.geojson", fc(turf.feature(g.aid.geometry, { area: "AID" })));
     zip.file("camadas/aii.geojson", fc(turf.feature(g.aii.geometry, { area: "AII" })));
   }
-  if (camadas.municipio.getSource().getFeatures().length)
+  if (estado.municipio?.feature)   // vai no pacote mesmo com o limite desligado na tela
     zip.file("camadas/municipio.geojson", fc(turf.feature(estado.municipio.feature.geometry,
       { nome: estado.municipio.nome, uf: estado.municipio.uf, codigo_ibge: estado.municipio.feature.properties.codarea })));
   try { zip.file("camadas/brasil_ufs.geojson", JSON.stringify(await malhaUFs())); } catch (e) { /* situação opcional */ }
@@ -977,10 +993,12 @@ botaoTrava.addEventListener("click", () => travar(!estado.travado));
 const ada = { draw: null, modify: null };
 const zoomDuplo = mapa.getInteractions().getArray().find((i) => i instanceof ol.interaction.DoubleClickZoom);
 
+let tmZoomDuplo = null;
 function pararADA() {
   if (ada.draw) { mapa.removeInteraction(ada.draw); ada.draw = null; }
   if (ada.modify) { mapa.removeInteraction(ada.modify); ada.modify = null; }
-  setTimeout(() => zoomDuplo && zoomDuplo.setActive(true), 300);  // o duplo clique que fecha o polígono não deve dar zoom
+  clearTimeout(tmZoomDuplo);
+  tmZoomDuplo = setTimeout(() => { if (!ada.draw && zoomDuplo) zoomDuplo.setActive(true); }, 300);  // o duplo clique que fecha o polígono não deve dar zoom
   $("mapa").classList.remove("desenhando");
   infoADA();
 }
@@ -994,6 +1012,7 @@ function desenharADA() {
     setTimeout(pararADA, 0);
     definirADA(turf.feature(g.geometry, { nome: "ADA" }));
   });
+  clearTimeout(tmZoomDuplo);
   if (zoomDuplo) zoomDuplo.setActive(false);
   mapa.addInteraction(ada.draw);
   $("mapa").classList.add("desenhando");
@@ -1055,8 +1074,10 @@ function infoADA() {
   if (ada.modify) { el.textContent = "Arraste os vértices; clique numa borda para criar um vértice; Alt + clique apaga um vértice."; return; }
   if (!tem) { el.textContent = "Desenhe o polígono do terreno ou da obra direto no mapa (ou carregue o KML acima)."; return; }
   const per = turf.length(turf.polygonToLine(estado.lote), { units: "meters" });
-  const cruza = turf.kinks(estado.lote).features.length > 0;
-  el.textContent = `ADA: ${textoArea(estado.lote)} · perímetro de ${fmtN(per)} m` + (cruza ? ". Atenção: as bordas se cruzam; corrija em “Editar vértices”." : ".");
+  const muitos = turf.coordAll(estado.lote).length > 5000;
+  const cruza = !muitos && turf.kinks(estado.lote).features.length > 0;
+  el.textContent = `ADA: ${textoArea(estado.lote)} · perímetro de ${fmtN(per)} m` + (cruza ? ". Atenção: as bordas se cruzam; corrija em “Editar vértices”."
+    : muitos ? " (lote muito detalhado: autointerseção não conferida)." : ".");
   el.classList.toggle("erro", cruza);
 }
 
@@ -1300,6 +1321,7 @@ $("arquivo").addEventListener("change", async (e) => {
   if (!f) return;
   try { await lerArquivo(f); }
   catch (err) { $("info-local").textContent = `Não foi possível ler o arquivo: ${err.message}.`; $("info-local").classList.add("erro"); }
+  finally { e.target.value = ""; }   // permite abrir o mesmo arquivo de novo
 });
 const TITULOS = { localizacao: "Mapa de localização do empreendimento", influencia: "Áreas de influência do empreendimento",
                   municipio: "Situação do empreendimento no município" };

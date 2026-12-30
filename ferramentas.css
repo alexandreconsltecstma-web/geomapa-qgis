@@ -8,7 +8,7 @@ body.com-faixa .link { height: 28px; font-size: .8rem; }
 .faixa { background: var(--painel); border-bottom: 1px solid var(--borda-forte); box-shadow: 0 1px 3px rgba(16, 24, 40, .06); flex: none; user-select: none; }
 .faixa-abas { display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; background: #1f4d3a; height: 32px; }
 .faixa-abas button {
-  border: 0; background: none; color: rgba(255,255,255,.85); font: 500 .82rem/1 inherit; padding: 0 14px; height: 28px;
+  border: 0; background: none; color: rgba(255,255,255,.85); font-weight: 500; font-size: .82rem; line-height: 1; font-family: inherit; padding: 0 14px; height: 28px;
   border-radius: 6px 6px 0 0; cursor: pointer;
 }
 .faixa-abas button:hover { background: rgba(255,255,255,.12); color: #fff; }
@@ -22,7 +22,7 @@ body.com-faixa .link { height: 28px; font-size: .8rem; }
 .fbtn {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-width: 64px; max-width: 92px; min-height: 66px;
   padding: 6px 3px 4px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--texto); cursor: pointer;
-  font: 500 .7rem/1.15 inherit; text-align: center;
+  font-weight: 500; font-size: .7rem; line-height: 1.15; font-family: inherit; text-align: center;
 }
 .fbtn svg { width: 24px; height: 24px; color: var(--verde); flex: none; }
 .fbtn.grande { min-width: 72px; }
@@ -62,3 +62,300 @@ body.com-faixa .rodape-mapa { display: none; }
   .barra-status #stUtm, .barra-status #stFundo { display: none; }
 }
 .embed .faixa-abas { background: #2c6a50; }
+
+/* ==========================================================================
+   GeoMapa – acabamento "programa profissional" (proposta 11_design)
+   COLAR NO FIM de ferramentas.css. Só sobrescreve; nada é removido.
+   Ideia: janela de programa = barra de título + abas + faixa clara + painel
+   de propriedades compacto + barra de status. Cantos pequenos (4-6 px),
+   bordas finas, sombras só em elementos flutuantes, um único traço de ícone.
+   ========================================================================== */
+
+/* ── 1. Paleta e medidas (claro / escuro) ───────────────────────────────── */
+:root {
+  --raio: 6px;
+  --jan: #143528;            /* barra de título e de status */
+  --jan-2: #1a4331;          /* faixa das abas */
+  --jan-texto: rgba(255, 255, 255, .86);
+  --rib: #f6f8f7;            /* fundo da faixa de opções */
+  --rib-hover: #e6efe9;
+  --rib-press: #d6e5dc;
+  --cab: #eef1f0;            /* cabeçalho de seção do painel */
+  --ic: #2b6a50;             /* cor dos ícones */
+  --foco: #c49a2c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --jan: #0d1b14;
+    --jan-2: #12261d;
+    --rib: #1a2027;
+    --rib-hover: #232c33;
+    --rib-press: #2b363e;
+    --cab: #1d242b;
+    --ic: #7cc7a2;
+  }
+}
+
+/* fonte herdada nos botões (o "font: … inherit" antigo era inválido e caía na fonte do sistema) */
+button, input, select, textarea { font-family: inherit; }
+
+/* ── 2. Barra de título ─────────────────────────────────────────────────── */
+body.com-faixa .topo { height: 36px; padding: 0 10px 0 12px; background: var(--jan); }
+body.com-faixa .marca { gap: 8px; }
+body.com-faixa .marca svg { width: 18px; height: 18px; color: var(--foco); }
+body.com-faixa .marca h1 { font-size: .86rem; font-weight: 600; letter-spacing: .01em; color: #fff; }
+body.com-faixa .marca h1::after { content: " — Mapas técnicos"; font-weight: 400; color: rgba(255, 255, 255, .55); }
+body.com-faixa .link { height: 26px; padding: 0 10px; border-radius: 4px; font-size: .78rem; gap: 6px; }
+body.com-faixa .link svg { width: 14px; height: 14px; }
+
+/* ── 3. Abas + faixa de opções ──────────────────────────────────────────── */
+.faixa { background: var(--rib); border-bottom: 1px solid var(--borda-forte); box-shadow: none; }
+.faixa-abas { background: var(--jan-2); height: 30px; padding: 0 8px 0 6px; gap: 1px; border-top: 1px solid rgba(255, 255, 255, .06); }
+.faixa-abas button {
+  height: 26px; padding: 0 13px; font: 500 .8rem/1 Inter, system-ui, sans-serif; color: var(--jan-texto);
+  border-radius: 4px 4px 0 0; min-height: 0; transition: background .12s, color .12s;
+}
+.faixa-abas button:hover { background: rgba(255, 255, 255, .1); color: #fff; border-color: transparent; }
+.faixa-abas button[aria-selected="true"] {
+  background: var(--rib); color: var(--verde); font-weight: 600; box-shadow: inset 0 2px 0 var(--foco);
+}
+.faixa-abas button:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+/* aba "Arquivo" (menu backstage): primeira, sólida, como no Word */
+.faixa-abas button.aba-arquivo { background: #2f7a5a; color: #fff; font-weight: 600; margin-right: 6px; border-radius: 4px 4px 0 0; padding: 0 16px; }
+.faixa-abas button.aba-arquivo:hover { background: #378a67; }
+.faixa-abas button.aba-arquivo[aria-expanded="true"] { background: var(--rib); color: var(--verde); }
+.faixa-dica { color: #f0d98a; font-size: .74rem; }
+
+.faixa-painel { padding: 4px 6px 0; min-height: 88px; scrollbar-width: thin; }
+.fgrupo { padding: 0 4px; border-right: 1px solid var(--borda-forte); }
+.fgrupo:last-child { border-right: 0; }
+.fitens { gap: 1px; }
+.fnome { font-size: .66rem; letter-spacing: .02em; color: var(--fraco); padding: 2px 0 3px; }
+
+.fbtn {
+  min-width: 58px; max-width: 86px; min-height: 60px; padding: 5px 3px 3px; gap: 3px; border-radius: 4px;
+  font: 500 .68rem/1.15 Inter, system-ui, sans-serif; color: var(--texto);
+  transition: background .1s, border-color .1s;
+}
+.fbtn svg { width: 22px; height: 22px; color: var(--ic); stroke-width: 1.6; }       /* mesmo traço em todos */
+.fbtn.grande { min-width: 66px; }
+.fbtn.grande svg { width: 28px; height: 28px; stroke-width: 1.5; }
+.fbtn:hover { background: var(--rib-hover); border-color: color-mix(in srgb, var(--verde) 25%, transparent); }
+.fbtn:active { background: var(--rib-press); transform: none; }
+.fbtn:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+.fbtn.on {
+  background: var(--rib-press); border-color: color-mix(in srgb, var(--verde) 45%, transparent);
+  box-shadow: inset 0 -2px 0 var(--foco);
+}
+.fbtn.on svg { color: var(--verde); }
+.fbtn:disabled, .fbtn[aria-disabled="true"] { opacity: .4; cursor: not-allowed; background: none; border-color: transparent; }
+.fbtn:disabled svg, .fbtn[aria-disabled="true"] svg { color: var(--fraco); }
+
+/* ── 4. Menu "Arquivo" (backstage). Requer o HTML descrito em 11_design.md ─ */
+.backstage {
+  position: fixed; left: 0; right: 0; top: 66px; bottom: 24px; z-index: 60; display: grid; grid-template-columns: 232px 1fr;
+  background: var(--fundo); animation: bs-entra .12s ease-out;
+}
+.backstage[hidden] { display: none; }
+@keyframes bs-entra { from { opacity: 0; translate: 0 -6px; } }
+.bs-nav { background: var(--jan-2); color: #fff; display: flex; flex-direction: column; padding: 8px 0; gap: 1px; }
+.bs-nav button {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 11px 20px; cursor: pointer;
+  font: 500 .86rem/1 Inter, system-ui, sans-serif; color: var(--jan-texto); border-left: 3px solid transparent;
+}
+.bs-nav button svg { width: 18px; height: 18px; stroke-width: 1.6; flex: none; }
+.bs-nav button:hover { background: rgba(255, 255, 255, .09); color: #fff; }
+.bs-nav button[aria-current="true"] { background: rgba(255, 255, 255, .14); color: #fff; border-left-color: var(--foco); }
+.bs-nav button:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+.bs-nav .bs-voltar { margin: 2px 0 8px; font-weight: 600; }
+.bs-nav hr { border: 0; border-top: 1px solid rgba(255, 255, 255, .14); margin: 6px 16px; }
+.bs-conteudo { padding: 28px 40px; overflow: auto; }
+.bs-conteudo h2 { margin: 0 0 4px; font-size: 1.35rem; font-weight: 600; color: var(--texto); }
+.bs-conteudo > p { margin: 0 0 20px; color: var(--suave); font-size: .86rem; }
+.bs-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; max-width: 880px; }
+.bs-card {
+  all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 40px 1fr; gap: 2px 14px; align-items: center;
+  padding: 14px 16px; background: var(--painel); border: 1px solid var(--borda); border-radius: 6px; color: var(--texto);
+}
+.bs-card svg { grid-row: 1 / 3; width: 32px; height: 32px; color: var(--ic); stroke-width: 1.5; }
+.bs-card b { font: 600 .9rem/1.2 Inter, system-ui, sans-serif; }
+.bs-card small { font: 400 .76rem/1.3 Inter, system-ui, sans-serif; color: var(--suave); }
+.bs-card:hover { border-color: var(--verde); background: var(--rib-hover); box-shadow: var(--sombra); }
+.bs-card:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+.bs-card[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+
+/* ── 5. Painel lateral = "Propriedades" ─────────────────────────────────── */
+body.com-faixa .app { grid-template-columns: 344px 1fr; }
+body.com-faixa .painel { padding: 0 10px 0; gap: 8px; background: var(--fundo); scrollbar-width: thin; }
+body.com-faixa .painel::before {
+  content: "Propriedades do mapa"; margin: 0 -10px 2px; top: 0; padding: 0 12px; height: 28px; display: flex; align-items: center;
+  font-size: .7rem; letter-spacing: .06em; color: var(--suave); background: var(--cab); border-bottom: 1px solid var(--borda-forte);
+}
+.painel > .bloco { flex: none; }
+.bloco { padding: 0 0 12px; gap: 10px; border-radius: var(--raio); box-shadow: none; border-color: var(--borda-forte); overflow: hidden; }
+.bloco > :not(h2) { margin-inline: 12px; }
+.bloco > .tema-bloco, .bloco > .opcoes, .bloco > details { margin-inline: 12px; }
+.bloco h2 {
+  margin: 0; padding: 0 12px; height: 30px; font-size: .78rem; font-weight: 650; letter-spacing: .01em; gap: 8px;
+  background: var(--cab); border-bottom: 1px solid var(--borda); color: var(--texto); user-select: none;
+}
+.num { width: 18px; height: 18px; border-radius: 4px; font-size: .66rem; }
+
+/* seções recolhíveis (JS põe body.com-secoes e alterna .recolhido no .bloco) */
+body.com-secoes .bloco:not(.acoes) > h2 { cursor: pointer; }
+body.com-secoes .bloco:not(.acoes) > h2:hover { background: var(--rib-hover); }
+body.com-secoes .bloco:not(.acoes) > h2::after {
+  content: ""; margin-left: auto; width: 6px; height: 6px; border-right: 1.6px solid var(--suave); border-bottom: 1.6px solid var(--suave);
+  rotate: 45deg; translate: 0 -2px; transition: rotate .15s;
+}
+body.com-secoes .bloco.recolhido > h2::after { rotate: -45deg; translate: -2px 0; }
+.bloco.recolhido { padding-bottom: 0; gap: 0; }
+.bloco.recolhido > h2 { border-bottom: 0; }
+.bloco.recolhido > :not(h2) { display: none !important; }
+
+/* campos compactos */
+label { font-size: .76rem; gap: 3px; }
+input[type=text], input[type=search], input[type=number], input[type=date], select, textarea {
+  font-size: .82rem; padding: 5px 8px; border-radius: 4px; min-height: 28px;
+}
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--verde) 25%, transparent); }
+.duas, .tres, .linha { gap: 8px; }
+.filtro-tipos input { padding-left: 30px; }
+.trava, .arquivo, .tema-bloco, .personalizar, .elementos { border-radius: 4px; }
+.arquivo { padding: 8px; }
+.ada .botoes { gap: 5px; }
+.dica, .info { font-size: .74rem; }
+
+/* botões de programa: baixos e planos */
+button { border-radius: 4px; min-height: 28px; padding: 4px 10px; font-size: .8rem; box-shadow: none; }
+button:hover:not(:disabled) { background: var(--rib-hover); border-color: var(--verde); }
+button:active:not(:disabled) { background: var(--rib-press); }
+button:disabled { opacity: 1; color: var(--fraco); background: var(--cab); border-color: var(--borda); cursor: not-allowed; }
+button.primario, button.ativo, #form-busca button { box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .18); }
+button.primario:hover:not(:disabled), #form-busca button:hover:not(:disabled) { background: var(--verde-2, #286348); border-color: var(--verde-2, #286348); }
+button.primario:disabled { background: var(--cab); color: var(--fraco); box-shadow: none; }
+.ol-zoom button, .ol-control button, .opcoes label, .leg-topo, .fbtn, .faixa-abas button, .bs-nav button, .bs-card { min-height: 0; }
+
+/* lista de tipos de mapa: linhas densas, seleção estilo árvore do QGIS */
+.opcoes { gap: 1px; max-height: 360px; }
+.opcoes > * { flex: none; }
+.opcoes .grupo { margin: 8px 0 2px; font-size: .64rem; padding-bottom: 2px; border-bottom: 1px solid var(--borda); }
+.opcoes label { padding: 5px 8px; border-radius: 4px; gap: 8px; }
+.opcoes b { font-size: .8rem; }
+.opcoes span { font-size: .72rem; line-height: 1.3; }
+.opcoes label:has(input:checked) { background: var(--verde-claro); border-color: color-mix(in srgb, var(--verde) 40%, transparent); box-shadow: inset 3px 0 0 var(--verde); }
+
+/* detalhes (Personalizar) */
+.personalizar summary { padding: 8px 0; font-size: .8rem; }
+
+/* rodapé "Baixar" fixo */
+.bloco.acoes {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 10px 10px; margin: 0 -10px; border-radius: 0; border: 0;
+  border-top: 1px solid var(--borda-forte); box-shadow: 0 -4px 10px rgba(16, 24, 40, .05); background: var(--painel); overflow: visible;
+}
+.bloco.acoes > * { margin-inline: 0; }
+.bloco.acoes h2 { grid-column: 1 / -1; margin: 0 -10px; padding: 0 12px; }
+
+/* ── 6. Mapa: controles e legenda ───────────────────────────────────────── */
+.ol-zoom { top: 10px; left: 10px; }
+.ol-zoom button, .ol-control button {
+  width: 28px; height: 28px; border-radius: 4px; background: var(--painel); color: var(--texto); border: 1px solid var(--borda-forte);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .18); font-weight: 600;
+}
+.ol-zoom .ol-zoom-in { border-radius: 4px 4px 0 0; }
+.ol-zoom .ol-zoom-out { border-radius: 0 0 4px 4px; }
+.ol-control button:hover, .ol-control button:focus { background: var(--rib-hover); color: var(--texto); border-color: var(--verde); }
+.ol-control.trava-mapa { top: 10px; right: 10px; }
+.ol-control.trava-mapa button { width: auto; height: 28px; padding: 0 10px; font-size: .74rem; }
+.ol-control.trava-mapa button.ligada { background: var(--jan-2); border-color: var(--jan-2); color: #fff; }
+.ol-scale-line { background: rgba(255, 255, 255, .9); border-radius: 3px; padding: 2px 6px; left: 10px; bottom: 10px; }
+
+.legenda-mapa {
+  background: color-mix(in srgb, var(--painel) 96%, transparent); color: var(--texto); border: 1px solid var(--borda-forte);
+  border-radius: 6px; right: 10px; bottom: 30px; box-shadow: 0 4px 14px rgba(16, 24, 40, .2); backdrop-filter: none;
+}
+.legenda-mapa .leg-topo {
+  font: 650 .68rem Inter, system-ui, sans-serif; letter-spacing: .07em; color: var(--suave); background: var(--cab);
+  padding: 0 10px; height: 26px; align-items: center; border-bottom: 1px solid var(--borda);
+}
+.legenda-mapa .leg-topo:hover { color: var(--texto); }
+.legenda-mapa .leg-lista { padding: 7px 10px 9px; gap: 4px; font-size: .74rem; }
+.legenda-mapa li.tit { color: var(--texto); font-size: .76rem; margin-top: 3px; }
+.legenda-mapa li.tit:first-child { margin-top: 0; }
+.ol-attribution.ol-uncollapsible { border-radius: 4px 0 0 0; }
+
+/* ── 7. Barra de status ─────────────────────────────────────────────────── */
+.barra-status {
+  height: 24px; background: var(--jan); color: rgba(255, 255, 255, .8); font: 500 .72rem/1 Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; border-top: 1px solid rgba(255, 255, 255, .08);
+}
+.barra-status span { padding: 0 12px; border-right: 1px solid rgba(255, 255, 255, .14); }
+.barra-status #stCoord { min-width: 210px; color: #fff; }
+.barra-status #stMsg { color: #f0d98a; font-family: inherit; font-weight: 500; }
+.barra-status #stMsg:empty { display: none; }
+
+/* ── 8. Rolagem fina e consistente ──────────────────────────────────────── */
+.painel, .opcoes, .faixa-painel, .bs-conteudo, .legenda-mapa .leg-lista { scrollbar-width: thin; scrollbar-color: var(--borda-forte) transparent; }
+
+/* ── 9. Telas pequenas e embutido ───────────────────────────────────────── */
+@media (max-width: 860px) {
+  .backstage { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .bs-nav { flex-direction: row; overflow-x: auto; padding: 0; }
+  .bs-nav button { padding: 12px 14px; border-left: 0; border-bottom: 3px solid transparent; white-space: nowrap; }
+  .bs-nav button[aria-current="true"] { border-bottom-color: var(--foco); }
+  .bs-conteudo { padding: 18px 16px; }
+  .fbtn { min-width: 54px; min-height: 54px; }
+}
+.embed .faixa-abas { background: var(--jan-2); }
+@media (prefers-reduced-motion: reduce) { .backstage { animation: none; } * { transition: none !important; } }
+
+/* ==========================================================================
+   Celular e telas pequenas (relatório 03) – vem DEPOIS do visual para ganhar no celular
+   ========================================================================== */
+.faixa-abas { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.faixa-abas::-webkit-scrollbar { display: none; }
+.faixa-abas button { flex: none; white-space: nowrap; }
+html, body { overflow-x: hidden; }
+@media (max-width: 860px) {
+  body.com-faixa .app, body.com-faixa.sem-painel .app { grid-template-columns: 1fr; }
+  body.com-faixa .painel { border-right: 0; overflow: visible; }
+  .faixa-abas { height: 40px; }
+  .faixa-abas button { height: 40px; min-width: 44px; font-size: .86rem; }
+  .faixa-painel { scroll-snap-type: x proximity; overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .fgrupo { scroll-snap-align: start; }
+  .fbtn { min-height: 56px; }
+  .barra-status { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: 30px; padding-bottom: env(safe-area-inset-bottom); }
+  .barra-status #stCoord { display: none; }
+  .barra-status span { border-right: 0; }
+  .barra-status #stMsg { margin-left: 0; flex: 1; padding: 0 10px; }
+  body.com-faixa { padding-bottom: 34px; }
+  input[type=text], input[type=search], input[type=number], select, textarea { font-size: 16px; min-height: 44px; }
+  .painel button, .link, .btn-ajuda { min-height: 44px; }
+  input[type=checkbox], input[type=radio] { width: 22px; height: 22px; }
+  .check, .opcoes label { min-height: 44px; }
+  .ol-zoom button, .ol-control button { width: 40px; height: 40px; }
+  .legenda-mapa { max-width: calc(100% - 24px); max-height: 38%; bottom: 40px; }
+  .mapa { height: 52dvh; min-height: 300px; }
+  .painel .acoes { position: sticky; bottom: 34px; }
+  dialog { padding: 16px 16px 0; width: calc(100% - 16px); max-height: calc(100dvh - 16px); }
+  dialog form[method=dialog] { position: sticky; bottom: 0; background: var(--painel); padding: 10px 0; }
+  dialog form button { width: 100%; min-height: 44px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  body.com-faixa .topo { display: none; }
+  .faixa-painel { min-height: 64px; }
+  .fbtn { min-height: 52px; } .fbtn svg { width: 20px; height: 20px; }
+  .mapa { min-height: 0; height: calc(100dvh - 130px); }
+}
+@media (max-height: 800px) and (min-width: 861px) {
+  .acoes { grid-template-columns: 1fr 1fr 1fr; padding: 8px 14px 10px; }
+  .acoes h2, .acoes .info { display: none; }
+  .acoes #btn-qgis { grid-column: auto; }
+}
+/* foco visível: campos com contorno verde sólido (06) */
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+.barra-status #stMsg[data-tipo="erro"] { color: #ffb4a8; font-weight: 600; }
+.barra-status #stMsg[data-tipo="carregando"]::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }

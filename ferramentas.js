@@ -65,7 +65,7 @@
   };
 
   /* ── ações ligadas aos controles que já existem ── */
-  const tema = (v) => () => { const r = document.querySelector(`input[name="modelo"][value="${v}"]`); if (r) { r.click(); r.dispatchEvent(new Event("change", { bubbles: true })); } };
+  const tema = (v) => () => { const r = document.querySelector(`input[name="modelo"][value="${v}"]`); if (r && !r.checked) r.click(); };   // click() já dispara o change
   const fundoB = (v) => () => { const s = el("base"); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); marcarAtivos(); };
   const clicar = (id) => () => el(id)?.click();
   const alternar = (id) => () => { const c = el(id); if (!c) return; c.checked = !c.checked; c.dispatchEvent(new Event("change", { bubbles: true })); marcarAtivos(); };
@@ -75,22 +75,22 @@
       { nome: "Local", itens: [["Buscar endereço", "busca", () => { abrirPainel(); el("busca").focus(); el("busca").select(); }, "g"],
         ["Travar ponto", "trava", alternar("travar"), "", "travar"], ["Desenhar lote (ADA)", "lote", clicar("btn-ada")], ["Abrir KML / KMZ", "abrir", clicar("arquivo")]] },
       { nome: "Tipo de mapa", itens: [["Localização", "loc", tema("localizacao"), "", "m:localizacao"], ["Áreas de influência", "raio", tema("influencia"), "", "m:influencia"],
-        ["Município", "mun", tema("municipio"), "", "m:municipio"]] },
+        ["Situação no município", "mun", tema("municipio"), "", "m:municipio"]] },
       { nome: "Exportar", itens: [["Mapa em PDF", "pdf", clicar("btn-pdf"), "g"], ["Imagem PNG", "png", clicar("btn-png")], ["Pacote QGIS", "qgis", clicar("btn-qgis")]] },
     ] },
     { id: "temas", nome: "Mapas temáticos", grupos: [
-      { nome: "Meio físico", itens: [["Uso do solo", "folha", tema("uso"), "", "m:uso"], ["Hidrografia", "agua", tema("hidrografia"), "", "m:hidrografia"],
+      { nome: "Meio físico", itens: [["Uso e cobertura do solo", "folha", tema("uso"), "", "m:uso"], ["Hidrografia", "agua", tema("hidrografia"), "", "m:hidrografia"],
         ["Hipsometria", "monte", tema("relevo"), "", "m:relevo"], ["Declividade", "decl", tema("declividade"), "", "m:declividade"],
-        ["Solos", "camadas", tema("solos"), "", "m:solos"], ["Geologia", "rocha", tema("geologia"), "", "m:geologia"], ["Poços", "poco", tema("pocos"), "", "m:pocos"]] },
-      { nome: "Riscos", itens: [["Inundação", "onda", tema("inundacao"), "", "m:inundacao"], ["Deslizamento", "desliza", tema("deslizamento"), "", "m:deslizamento"],
-        ["Risco geológico", "alerta", tema("risco"), "", "m:risco"]] },
-      { nome: "Clima e ar", itens: [["Köppen", "sol", tema("koppen"), "", "m:koppen"], ["Chuva", "chuva", tema("precipitacao"), "", "m:precipitacao"],
-        ["Temperatura", "termo", tema("temperatura"), "", "m:temperatura"], ["Ar", "ar", tema("ar"), "", "m:ar"]] },
+        ["Solos", "camadas", tema("solos"), "", "m:solos"], ["Geologia", "rocha", tema("geologia"), "", "m:geologia"], ["Poços e fontes", "poco", tema("pocos"), "", "m:pocos"]] },
+      { nome: "Riscos", itens: [["Suscetib. a inundação", "onda", tema("inundacao"), "", "m:inundacao"], ["Suscetib. a deslizamento", "desliza", tema("deslizamento"), "", "m:deslizamento"],
+        ["Setores de risco geológico", "alerta", tema("risco"), "", "m:risco"]] },
+      { nome: "Clima e ar", itens: [["Clima (Köppen)", "sol", tema("koppen"), "", "m:koppen"], ["Precipitação", "chuva", tema("precipitacao"), "", "m:precipitacao"],
+        ["Temperatura", "termo", tema("temperatura"), "", "m:temperatura"], ["Qualidade do ar", "ar", tema("ar"), "", "m:ar"]] },
       { nome: "Meio biótico", itens: [["Biomas", "bioma", tema("biomas"), "", "m:biomas"], ["Áreas protegidas", "escudo", tema("protegidas"), "", "m:protegidas"],
-        ["Prioritárias", "estrela", tema("prioritarias"), "", "m:prioritarias"], ["PRODES", "serra", tema("prodes"), "", "m:prodes"],
-        ["Queimadas agora", "fogo", tema("queimadas"), "", "m:queimadas"], ["Cavernas", "caverna", tema("protegidas")]] },
-      { nome: "Socioeconômico", itens: [["Acesso", "rota", tema("acesso"), "", "m:acesso"], ["Entorno", "escola", tema("entorno"), "", "m:entorno"],
-        ["Imóveis CAR", "cerca", tema("car"), "", "m:car"], ["Embargos", "proibido", tema("embargos"), "", "m:embargos"], ["Água e esgoto", "torneira", tema("saneamento"), "", "m:saneamento"]] },
+        ["Áreas prioritárias", "estrela", tema("prioritarias"), "", "m:prioritarias"], ["Desmatamento (PRODES)", "serra", tema("prodes"), "", "m:prodes"],
+        ["Focos de queimadas", "fogo", tema("queimadas"), "", "m:queimadas"]] },
+      { nome: "Socioeconômico", itens: [["Acesso ao empreendimento", "rota", tema("acesso"), "", "m:acesso"], ["Entorno e receptores", "escola", tema("entorno"), "", "m:entorno"],
+        ["Imóveis rurais (CAR)", "cerca", tema("car"), "", "m:car"], ["Áreas embargadas", "proibido", tema("embargos"), "", "m:embargos"], ["Água e esgoto", "torneira", tema("saneamento"), "", "m:saneamento"]] },
     ] },
     { id: "imagem", nome: "Imagem", grupos: [
       { nome: "Mapa de fundo", itens: [["Ruas", "ruas", fundoB("osm"), "", "b:osm"], ["Topográfico", "monte", fundoB("esri_topo"), "", "b:esri_topo"], ["Cinza", "mun", fundoB("claro"), "", "b:claro"]] },
@@ -117,19 +117,16 @@
   const topo = document.querySelector(".topo");
   const faixa = document.createElement("div");
   faixa.className = "faixa";
-  faixa.innerHTML = `<div class="faixa-abas" role="tablist">${ABAS.map((a, i) => `<button role="tab" type="button" data-aba="${a.id}" aria-selected="${i === 0}">${a.nome}</button>`).join("")}
-      <span class="faixa-dica" id="faixaDica"></span></div>
-    ${ABAS.map((a, i) => `<div class="faixa-painel" role="tabpanel" data-painel="${a.id}" ${i ? "hidden" : ""}>${a.grupos.map((g) => `<div class="fgrupo"><div class="fitens">${g.itens.map(([rot, ic, , tam, est], j) =>
-      `<button type="button" class="fbtn ${tam === "g" ? "grande" : ""}" data-a="${a.id}" data-g="${a.grupos.indexOf(g)}" data-i="${j}" ${est ? `data-est="${est}"` : ""} title="${rot}">${svg(I[ic])}<span>${rot}</span></button>`).join("")}</div>
+  faixa.setAttribute("role", "region"); faixa.setAttribute("aria-label", "Faixa de ferramentas");
+  faixa.innerHTML = `<div class="faixa-abas" role="tablist" aria-label="Abas da faixa de ferramentas">${ABAS.map((a, i) => `<button role="tab" type="button" id="aba-${a.id}" data-aba="${a.id}" aria-controls="painel-${a.id}" aria-selected="${i === 0}" tabindex="${i ? -1 : 0}">${a.nome}</button>`).join("")}
+      <span class="faixa-dica" id="faixaDica" aria-live="polite"></span></div>
+    ${ABAS.map((a, i) => `<div class="faixa-painel" role="tabpanel" id="painel-${a.id}" aria-labelledby="aba-${a.id}" data-painel="${a.id}" ${i ? "hidden" : ""}>${a.grupos.map((g) => `<div class="fgrupo"><div class="fitens">${g.itens.map(([rot, ic, , tam, est], j) =>
+      `<button type="button" class="fbtn ${tam === "g" ? "grande" : ""}" data-a="${a.id}" data-g="${a.grupos.indexOf(g)}" data-i="${j}" ${est ? `data-est="${est}" aria-pressed="false"` : ""}>${svg(I[ic])}<span>${rot}</span></button>`).join("")}</div>
       <div class="fnome">${g.nome}</div></div>`).join("")}</div>`).join("")}`;
   topo.after(faixa);
   faixa.addEventListener("click", (e) => {
     const t = e.target.closest("[data-aba]");
-    if (t) {
-      faixa.querySelectorAll("[data-aba]").forEach((b) => b.setAttribute("aria-selected", b === t));
-      faixa.querySelectorAll("[data-painel]").forEach((p) => { p.hidden = p.dataset.painel !== t.dataset.aba; });
-      return;
-    }
+    if (t) { escolherAba(t); return; }
     const b = e.target.closest(".fbtn");
     if (!b) return;
     const a = ABAS.find((x) => x.id === b.dataset.a);
@@ -137,6 +134,21 @@
     setTimeout(marcarAtivos, 50);
   });
   document.body.classList.add("com-faixa");
+  function escolherAba(t, focar) {
+    faixa.querySelectorAll("[data-aba]").forEach((b) => { b.setAttribute("aria-selected", b === t); b.tabIndex = b === t ? 0 : -1; });
+    faixa.querySelectorAll("[data-painel]").forEach((p) => { p.hidden = p.dataset.painel !== t.dataset.aba; });
+    if (focar) t.focus();
+    t.scrollIntoView({ inline: "center", block: "nearest" });
+  }
+  // teclado nas abas (padrão WAI-ARIA): setas, Home e End
+  faixa.querySelector(".faixa-abas").addEventListener("keydown", (e) => {
+    const abas = [...faixa.querySelectorAll("[data-aba]")], i = abas.indexOf(document.activeElement);
+    if (i < 0) return;
+    const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: abas.length - 1 }[e.key];
+    if (n === undefined) return;
+    e.preventDefault();
+    escolherAba(abas[(n + abas.length) % abas.length], true);
+  });
 
   function marcarAtivos() {
     const modelo = document.querySelector('input[name="modelo"]:checked')?.value, base = el("base").value;
@@ -144,7 +156,7 @@
       const [tipo, v] = b.dataset.est.includes(":") ? b.dataset.est.split(":") : ["c", b.dataset.est];
       const on = tipo === "m" ? modelo === v : tipo === "b" ? base === v : tipo === "f" ? modoMedir === v
         : v === "painel" ? !document.body.classList.contains("sem-painel") : !!el(v)?.checked;
-      b.classList.toggle("on", on);
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
     });
   }
   document.addEventListener("change", () => setTimeout(marcarAtivos, 30));
@@ -162,7 +174,7 @@
   const barra = document.createElement("footer");
   barra.className = "barra-status";
   barra.innerHTML = `<span id="stCoord" title="Coordenada sob o cursor">Passe o mouse no mapa</span><span id="stUtm"></span>
-    <span id="stEscala"></span><span id="stFundo"></span><span id="stMsg" aria-live="polite"></span>`;
+    <span id="stEscala"></span><span id="stFundo"></span><span id="stMsg" role="status" aria-live="polite"></span>`;
   document.body.appendChild(barra);
   const gms = (v, pos, neg) => { const a = Math.abs(v), g = Math.floor(a), m = Math.floor((a - g) * 60), s = ((a - g) * 60 - m) * 60;
     return `${g}°${String(m).padStart(2, "0")}'${s.toFixed(1).padStart(4, "0")}"${v < 0 ? neg : pos}`; };
@@ -178,6 +190,7 @@
     if (lat < 0) Nn += 10000000;
     return { z, h: lat < 0 ? "S" : "N", E, N: Nn };
   }
+  window.utmSirgas = utm;
   const txtUtm = (lon, lat) => { const u = utm(lon, lat); return `UTM ${u.z}${u.h}  E ${u.E.toFixed(1)}  N ${u.N.toFixed(1)}`; };
   mapa.on("pointermove", (e) => {
     if (e.dragging) return;
@@ -194,7 +207,13 @@
   mapa.on("moveend", atualizarEscala);
   el("base").addEventListener("change", atualizarEscala);
   let tmAviso = null;
-  function aviso(t) { el("stMsg").textContent = t; clearTimeout(tmAviso); tmAviso = setTimeout(() => { el("stMsg").textContent = ""; }, 6000); }
+  // tipo: "carregando" (fica até a próxima), "erro" (vermelho, fica), "ok"/normal (some em 6 s)
+  function aviso(t, tipo) {
+    const m = el("stMsg"); m.textContent = t; m.dataset.tipo = tipo || "";
+    clearTimeout(tmAviso);
+    if (tipo !== "carregando" && tipo !== "erro") tmAviso = setTimeout(() => { m.textContent = ""; m.dataset.tipo = ""; }, 6000);
+  }
+  window.avisoStatus = aviso;
 
   /* ── medir distância e área, ler coordenada ── */
   let modoMedir = null, desenho = null;
@@ -242,8 +261,10 @@
   });
   function limparMedidas() { fonteMed.clear(); aviso("Medições apagadas"); }
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && modoMedir) medir(modoMedir);
-    if (e.target.matches("input, textarea, select")) return;
+    if (e.key === "Escape" && modoMedir) { medir(modoMedir); return; }
+    // atalhos de uma tecla: não reagem a Ctrl/Alt/Cmd/Shift (Ctrl+A, Ctrl+M…), tecla presa, campos e janelas abertas
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat || e.isComposing) return;
+    if (e.target.closest("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open]")) return;
     if (e.key === "m" || e.key === "M") medir("LineString");
     if (e.key === "a" || e.key === "A") medir("Polygon");
   });
@@ -274,15 +295,24 @@
   }
   el("base").addEventListener("change", () => { if (el("base").value === "viirs") ajustarViirs(); if (el("base").value !== "goes") pararAnim(); }, true);
   // a NASA publica cada imagem com 30 a 90 min de atraso: procura a mais nova que já existe
+  // a NASA não publica todos os horários (há falhas): pergunta a lista oficial de horários das últimas 6 h (DescribeDomains)
+  let goesHoras = [];
+  const offsetDe = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
   async function acharGoes() {
-    for (let m = 30; m <= 150; m += 10) {
-      goesOffset = m;
-      try {
-        const r = await fetch(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/${horaGoes()}/GoogleMapsCompatible_Level7/4/8/5.png`);
-        if (r.ok) return m;
-      } catch (e) { /* tenta o próximo */ }
-    }
-    goesOffset = 60; return 60;
+    const c = new AbortController(), tm = setTimeout(() => c.abort(), 15000);
+    try {
+      const fim = new Date(), ini = new Date(fim - 6 * 36e5), f = (d) => d.toISOString().slice(0, 19) + "Z";
+      const r = await fetch(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/GOES-East_ABI_GeoColor/default/GoogleMapsCompatible_Level7/all/${f(ini)}--${f(fim)}.xml`, { signal: c.signal });
+      const dom = ((await r.text()).match(/<Domain>([^<]*)<\/Domain>/) || [])[1] || "";
+      const horas = [];
+      for (const trecho of dom.split(",")) {
+        const [a, b] = trecho.split("/");
+        if (!a) continue;
+        for (let t = Date.parse(a), e = Date.parse(b || a); t <= e; t += 6e5) horas.push(new Date(t).toISOString().slice(0, 19) + "Z");
+      }
+      if (horas.length) { goesHoras = horas; goesOffset = offsetDe(horas[horas.length - 1]); return goesOffset; }
+    } catch (e) { /* sem resposta: usa o atraso padrão */ } finally { clearTimeout(tm); }
+    goesHoras = []; goesOffset = 60; return 60;
   }
   let goesBase = 60;
   async function atualizarGoes(msg) {
@@ -298,7 +328,9 @@
   function pararAnim() { if (animando) { clearInterval(animando); animando = null; goesOffset = goesBase; el("goesAnim").textContent = "▶ Animar últimas 3 h"; } }
   function animarGoes() {
     if (animando) { pararAnim(); aplicarBase(); return; }
-    const quadros = []; for (let m = goesBase + 180; m >= goesBase; m -= 10) quadros.push(m);
+    // quadros: os horários que existem nas últimas 3 h (lista da NASA); sem lista, passos de 10 min
+    const quadros = goesHoras.length ? goesHoras.filter((h) => Date.now() - Date.parse(h) <= 3.2 * 36e5).map(offsetDe)
+      : Array.from({ length: 19 }, (_, k) => goesBase + 180 - k * 10);
     let i = 0;
     el("goesAnim").textContent = "■ Parar animação";
     animando = setInterval(() => {
@@ -309,7 +341,27 @@
     }, 900);
   }
   el("goesAnim").addEventListener("click", animarGoes);
+  // já descobre o último horário publicado ao abrir a página, para o GOES não começar num horário que a NASA pulou
+  acharGoes().then((m) => { goesBase = m; });
 
   marcarAtivos(); atualizarEscala();
   setTimeout(() => mapa.updateSize(), 100);
+})();
+
+/* ── painel em seções recolhíveis (como "propriedades" de programa) ── */
+(() => {
+  document.body.classList.add("com-secoes");
+  document.querySelectorAll(".painel .bloco:not(.acoes) > h2").forEach((h) => {
+    h.tabIndex = 0; h.setAttribute("role", "button"); h.setAttribute("aria-expanded", "true");
+    const alt = () => { const b = h.parentElement; b.classList.toggle("recolhido"); h.setAttribute("aria-expanded", String(!b.classList.contains("recolhido"))); };
+    h.addEventListener("click", alt);
+    h.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alt(); } });
+  });
+  // ao escolher um tema, abre e mostra as opções dele (sem rolar o painel inteiro)
+  document.querySelectorAll('input[name="modelo"]').forEach((r) => r.addEventListener("change", () => setTimeout(() => {
+    const bt = document.getElementById("bloco-tema"), b = bt?.closest(".bloco");
+    if (!bt || bt.hidden || !b) return;
+    b.classList.remove("recolhido"); b.querySelector(":scope > h2")?.setAttribute("aria-expanded", "true");
+    bt.scrollIntoView({ block: "nearest" });
+  }, 60)));
 })();

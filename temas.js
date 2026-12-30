@@ -218,8 +218,8 @@ const DECLIV = [
 ];
 const HIPSO_RAMPA = ["#0a6e31", "#3d9a40", "#8cc63f", "#d9e46a", "#f6d860", "#e8a94a", "#c8763a", "#9c5a3c", "#7a4a3a", "#bfb3a8", "#f2f2f2"];
 const GEO_ERA = {
-  "Cenozóico": "#fde66b", "Mesozóico": "#7fd0c6", "Paleozóico": "#9ec48c", "Neoproterozóico": "#f9b45a",
-  "Mesoproterozóico": "#f6a07a", "Paleoproterozóico": "#ef7f8c", "Neoarqueano": "#e47bb5", "Mesoarqueano": "#d86aa8",
+  "Cenozoico": "#fde66b", "Mesozoico": "#7fd0c6", "Paleozoico": "#9ec48c", "Neoproterozoico": "#f9b45a",
+  "Mesoproterozoico": "#f6a07a", "Paleoproterozoico": "#ef7f8c", "Neoarqueano": "#e47bb5", "Mesoarqueano": "#d86aa8",
   "Paleoarqueano": "#cc5a9c", "Eoarqueano": "#c04a90",
 };
 const BIOMA_COR = { "Amazônia": "#2d6a4f", "Caatinga": "#e9c46a", "Cerrado": "#c9a66b", "Mata Atlântica": "#7fb069",
@@ -277,7 +277,8 @@ const TEMAS = {
               f.includes("OSM") && "© colaboradores do OpenStreetMap (detalhes)"].filter(Boolean).join("; ");
     },
     opcoes: `<label class="check"><input type="checkbox" id="opOSM" checked> Completar com o OpenStreetMap onde não houver dados da FBDS</label>
-             <label class="check"><input type="checkbox" id="opFaixa"> Mostrar faixas de referência para APP (30 m dos cursos d'água e 50 m das nascentes)</label>`,
+             <label class="check"><input type="checkbox" id="opFaixa"> Mostrar faixas de referência para APP (30 m dos cursos até 10 m, 50 m dos rios com mais de 10 m e 50 m das nascentes)</label>
+             <p class="dica">Triagem pelo art. 4º da Lei 12.651/2012, contada da borda da calha do leito regular. A largura do rio vem do tipo da feição (FBDS), não é medida. Lagoas, reservatórios, rios com mais de 50 m de largura e as demais APP do art. 4º não são calculados: confira em campo e no órgão.</p>`,
     camadas() {
       const estilos = {};
       const faixa = new ol.layer.Vector({ className: "tema", source: new ol.source.Vector(), opacity: 0.45,
@@ -314,7 +315,7 @@ const TEMAS = {
       const [faixa, hidro] = camadas;
       const bb = vistaBBox(0.1);
       const larguraKm = turf.distance([bb[0], bb[1]], [bb[2], bb[1]]);
-      if (larguraKm > 60) { temaEstado.aviso = "Aproxime o mapa (menos de 60 km de largura) para carregar a hidrografia."; return; }
+      if (larguraKm > 60) { if (camadas !== temaCamadas) return; temaEstado.aviso = "Aproxime o mapa (menos de 60 km de largura) para carregar a hidrografia."; return; }
       const comOSM = $("opOSM")?.checked !== false, comFaixa = !!$("opFaixa")?.checked;
       const chave = `${comOSM}|${comFaixa}`;
       if (hidro.get("bbox") && contem(hidro.get("bbox"), bb) && hidro.get("chave") === chave) return;
@@ -352,8 +353,8 @@ const TEMAS = {
                                                tipo_reserv: p.ESP_TP_RESERVATORIO || "", fonte: "ANA" }));
       }
       feats.push(...(osm || []));
-      temaEstado.fontesHidro = [fbds.feats.length && "FBDS", "ANA", (osm || []).length && "OSM"].filter(Boolean);
-      temaEstado.fbdsMun = fbds.municipios;
+      if (camadas !== temaCamadas) return; temaEstado.fontesHidro = [fbds.feats.length && "FBDS", "ANA", (osm || []).length && "OSM"].filter(Boolean);
+      if (camadas !== temaCamadas) return; temaEstado.fbdsMun = fbds.municipios;
       hidro.getSource().clear();
       hidro.getSource().addFeatures(feats.map((f) => fmtGeo.readFeature(f)));
       hidro.set("bbox", bb); hidro.set("chave", chave);
@@ -367,20 +368,20 @@ const TEMAS = {
           if (cl === "alagado" || cl === "mangue" || cl === "ana_rotulo") continue;
           try {
             if (!turf.booleanIntersects(f, perto)) continue;
-            const b = turf.buffer(f, cl === "fbds_nasc" ? 50 : 30, { units: "meters", steps: 8 });
+            const b = turf.buffer(f, cl === "fbds_nasc" || cl === "fbds_duplo" ? 50 : 30, { units: "meters", steps: 8 });
             if (b) bufs.push(b);
           } catch (e) { /* geometria inválida */ }
         }
         faixa.getSource().addFeatures(bufs.map((b) => fmtGeo.readFeature(b)));
       }
-      temaEstado.vetor = turf.featureCollection(feats.map((f) => {
+      if (camadas !== temaCamadas) return; temaEstado.vetor = turf.featureCollection(feats.map((f) => {
         const c = HIDRO_CLASSES.find((x) => x.classe === f.properties.classe);
         return turf.feature(f.geometry, { ...f.properties, rotulo: c.rotulo, cor: c.tipo === "linha" ? c.stroke : c.fill });
       }));
       for (const b of faixa.getSource().getFeatures())  // a faixa também vai para o pacote do QGIS
-        temaEstado.vetor.features.unshift(turf.feature(fmtGeo.writeFeatureObject(b).geometry, { classe: "faixa30", rotulo: "Faixa de referência p/ APP (30 m; nascentes 50 m)", cor: "#f4a3a3" }));
+        temaEstado.vetor.features.unshift(turf.feature(fmtGeo.writeFeatureObject(b).geometry, { classe: "faixa30", rotulo: "Faixa de referência p/ APP: 30 m (curso até 10 m), 50 m (rio com mais de 10 m, FBDS) e 50 m das nascentes", cor: "#f4a3a3" }));
       const falhas = [!trechos && "trechos da ANA", !massas && "massas d'água da ANA", comOSM && larguraKm <= 40 && !osm && "OpenStreetMap"].filter(Boolean);
-      temaEstado.aviso = falhas.length ? `Sem resposta de: ${falhas.join(", ")}. O mapa mostra o que carregou; mova o mapa para tentar de novo.`
+      if (camadas !== temaCamadas) return; temaEstado.aviso = falhas.length ? `Sem resposta de: ${falhas.join(", ")}. O mapa mostra o que carregou; mova o mapa para tentar de novo.`
         : feats.length ? "" : "Nenhum curso ou corpo d'água mapeado neste enquadramento.";
     },
     async legenda(camadas) {
@@ -388,7 +389,7 @@ const TEMAS = {
       const presentes = new Set(hidro.getSource().getFeatures().map((f) => f.get("classe")));
       const it = HIDRO_CLASSES.filter((c) => presentes.has(c.classe) && !c.semLegenda)
         .map((c) => ({ tipo: c.tipo === "area" ? "area" : c.tipo === "ponto" ? "bola" : "linha", fill: c.fill, stroke: c.stroke, rotulo: c.rotulo, tracejado: c.tracejado }));
-      if (faixa.getSource().getFeatures().length) it.push({ tipo: "area", fill: "rgba(244,163,163,0.55)", stroke: "#e07a7a", rotulo: "Faixa de referência p/ APP (30 m; nascentes 50 m)" });
+      if (faixa.getSource().getFeatures().length) it.push({ tipo: "area", fill: "rgba(244,163,163,0.55)", stroke: "#e07a7a", rotulo: "Faixa de referência p/ APP: 30 m (curso até 10 m), 50 m (rio com mais de 10 m, FBDS) e 50 m das nascentes" });
       return it;
     },
     async info(p, camadas) {
@@ -452,7 +453,7 @@ const TEMAS = {
     },
     async atualizar(camadas) {
       const bb = vistaBBox(0.25);
-      if (bb[2] - bb[0] > 6) { temaEstado.aviso = "Aproxime o mapa (menos de 6° de largura) para carregar as áreas protegidas."; return; }
+      if (bb[2] - bb[0] > 6) { if (camadas !== temaCamadas) return; temaEstado.aviso = "Aproxime o mapa (menos de 6° de largura) para carregar as áreas protegidas."; return; }
       if (camadas[0].get("bbox") && contem(camadas[0].get("bbox"), bb)) return;
       const [ucf, ucs, tis, cav] = await Promise.all([
         wfsINDE("ICMBio:limiteucsfederais_a", bb).catch(() => null),
@@ -483,12 +484,12 @@ const TEMAS = {
       camadas[0].getSource().clear();
       camadas[0].getSource().addFeatures(feats.map((f) => fmtGeo.readFeature(f)));
       camadas[0].set("bbox", bb);
-      temaEstado.vetor = turf.featureCollection(feats.map((f) => {
+      if (camadas !== temaCamadas) return; temaEstado.vetor = turf.featureCollection(feats.map((f) => {
         const c = PROT_CLASSES.find((x) => x.classe === f.properties.classe);
         return turf.feature(f.geometry, { ...f.properties, rotulo: c.rotulo, cor: c.fill });
       }));
       const falhas = [!ucf && "UCs federais (ICMBio)", !ucs && "UCs estaduais/municipais (ANA)", !tis && "terras indígenas", !cav && "cavernas"].filter(Boolean);
-      temaEstado.aviso = falhas.length ? `Sem resposta de: ${falhas.join(", ")}.` : feats.length ? "" : "Nenhuma área protegida ou caverna cadastrada neste enquadramento.";
+      if (camadas !== temaCamadas) return; temaEstado.aviso = falhas.length ? `Sem resposta de: ${falhas.join(", ")}.` : feats.length ? "" : "Nenhuma área protegida ou caverna cadastrada neste enquadramento.";
     },
     async legenda(camadas) {
       const pres = new Set(camadas[0].getSource().getFeatures().map((f) => f.get("classe")));
@@ -498,20 +499,25 @@ const TEMAS = {
       const ref = estado.lote || turf.point(p);
       const daRef = estado.lote ? "do lote" : "do ponto";
       let uc = null, ti = null, cav = null;
+      const ucs3 = [];   // UCs a menos de 3 km que não são APA nem RPPN (a Res. CONAMA 428 as exclui)
       for (const f of camadas[0].getSource().getFeatures()) {
         const g = fmtGeo.writeFeatureObject(f), c = g.properties.classe;
         const d = distanciaM(ref, g);
         if (c === "caverna") { if (!cav || d < cav.d) cav = { d, pr: g.properties }; }
         else if (c === "ti") { if (!ti || d < ti.d) ti = { d, pr: g.properties }; }
-        else if (!uc || d < uc.d) uc = { d, pr: g.properties };
+        else {
+          if (!uc || d < uc.d) uc = { d, pr: g.properties };
+          if (d <= 3000 && !/(^|\W)(APA|RPPN)(\W|$)|Área de Proteção Ambiental|Reserva Particular/i.test(`${g.properties.categoria} ${g.properties.nome}`)) ucs3.push({ d, pr: g.properties });
+        }
       }
       const km = (d) => (d < 1 ? `${daRef.replace("do ", "o ")} está dentro` : d < 1000 ? `a ${fmtN(Math.round(d / 10) * 10)} m ${daRef}` : `a ${fmtN(d / 1000, 1)} km ${daRef}`);
       const l = [];
       if (uc) l.push(["UC mais próxima", `${uc.pr.nome} (${uc.pr.categoria}, ${uc.pr.esfera.toLowerCase()}) – ${km(uc.d)}`]);
-      if (uc && uc.d <= 3000) l.push(["Atenção", "a menos de 3 km de UC: verificar zona de amortecimento e ciência do órgão gestor (Res. CONAMA 428/2010)"]);
+      if (ucs3.length) l.push(["Atenção", `UC a menos de 3 km (${ucs3.sort((a, b) => a.d - b.d).slice(0, 3).map((u) => u.pr.nome).join("; ")}): verifique se o plano de manejo define zona de amortecimento (se houver, vale ela). Para UC sem zona definida, a Res. CONAMA 428/2010 trouxe uma regra transitória de 3 km cuja vigência deve ser confirmada no órgão gestor da UC. Empreendimento com EIA/RIMA depende de autorização do gestor; os demais, em regra, de ciência.`]);
       if (ti) l.push(["Terra indígena mais próxima", `${ti.pr.nome} – ${km(ti.d)}`]);
       if (cav) l.push(["Caverna mais próxima (CANIE)", `${cav.pr.nome} – ${km(cav.d)}`]);
-      if (cav && cav.d <= 250) l.push(["Atenção", "caverna a menos de 250 m: área de influência provisória (Res. CONAMA 347/2004)"]);
+      if (cav && cav.d <= 250) l.push(["Atenção", "caverna a menos de 250 m do ponto cadastrado: pode estar na área de influência provisória (projeção horizontal da caverna + 250 m, Res. CONAMA 347/2004; Decreto 99.556/1990, red. Decreto 10.935/2022); exigir prospecção espeleológica"]);
+      if (cav || uc) l.push(["Observação", "ausência no CANIE não é ausência de caverna"]);
       if (!l.length) l.push(["Áreas protegidas", "nenhuma no enquadramento atual"]);
       return l;
     },
@@ -555,22 +561,22 @@ const TEMAS = {
       }
       // ETEs e ETAs do OpenStreetMap num raio de 15 km do ponto
       let pts = [];
-      temaEstado.aviso = "";
+      if (camadas !== temaCamadas) return; temaEstado.aviso = "";
       if (estado.ponto) {
         try { pts = await saneamentoOSM(estado.ponto); }
-        catch (e) { temaEstado.aviso = "As ETEs e ETAs do OpenStreetMap não carregaram agora (Overpass sem resposta)."; }
+        catch (e) { if (camadas !== temaCamadas) return; temaEstado.aviso = "As ETEs e ETAs do OpenStreetMap não carregaram agora (Overpass sem resposta)."; }
       }
       src.getFeatures().filter((f) => f.get("classe")).forEach((f) => src.removeFeature(f));
       src.addFeatures(pts.map((f) => fmtGeo.readFeature(f)));
       const d = await dadosSaneamento();
-      temaEstado.vetor = turf.featureCollection([
+      if (camadas !== temaCamadas) return; temaEstado.vetor = turf.featureCollection([
         ...d.features.map((f) => { const e = d.grupos[f.properties.grupo].empresa;
           return turf.feature(f.geometry, { nome: f.properties.nome, codigo: f.properties.codigo, empresa: e,
             modo: d.grupos[f.properties.grupo].modo, rotulo: e, cor: SAN_EMPRESAS[e].fill }); }),
         ...pts.map((f) => turf.feature(f.geometry, { ...f.properties, rotulo: SAN_PONTOS[f.properties.classe].rotulo, cor: SAN_PONTOS[f.properties.classe].fill })),
       ]);
       if (estado.ponto && estado.municipio && estado.municipio.uf !== "AL")
-        temaEstado.aviso = "Os prestadores de saneamento estão cadastrados só para Alagoas por enquanto.";
+        if (camadas !== temaCamadas) return; temaEstado.aviso = "Os prestadores de saneamento estão cadastrados só para Alagoas por enquanto.";
     },
     async legenda(camadas) {
       const ext = mapa.getView().calculateExtent(mapa.getSize());
@@ -624,7 +630,7 @@ const TEMAS = {
     },
     async atualizar(camadas) {
       const bb = vistaBBox(0.25);
-      if (bb[2] - bb[0] > 8) { temaEstado.aviso = "Aproxime o mapa (menos de 8° de largura) para carregar as áreas prioritárias."; return; }
+      if (bb[2] - bb[0] > 8) { if (camadas !== temaCamadas) return; temaEstado.aviso = "Aproxime o mapa (menos de 8° de largura) para carregar as áreas prioritárias."; return; }
       if (camadas[0].get("bbox") && contem(camadas[0].get("bbox"), bb)) return;
       const res = await Promise.all(Object.keys(PRIOR_BIOMAS).map((c) => wfsINDE(`ICMBio:${c}`, bb).then((fs) => ({ c, fs })).catch(() => null)));
       if (res.every((r) => !r)) throw new Error("o INDE/ICMBio não respondeu");
@@ -639,8 +645,8 @@ const TEMAS = {
       src.clear();
       src.addFeatures(feats.map((f) => fmtGeo.readFeature(f)));
       camadas[0].set("bbox", bb);
-      temaEstado.vetor = vetorQGIS(PRIOR_CLASSES, feats);
-      temaEstado.aviso = feats.length ? "" : "Nenhuma área prioritária para conservação neste enquadramento.";
+      if (camadas !== temaCamadas) return; temaEstado.vetor = vetorQGIS(PRIOR_CLASSES, feats);
+      if (camadas !== temaCamadas) return; temaEstado.aviso = feats.length ? "" : "Nenhuma área prioritária para conservação neste enquadramento.";
     },
     async legenda(camadas) { return legendaClasses(PRIOR_CLASSES, camadas[0]); },
     async info(p, camadas) {
@@ -663,21 +669,30 @@ const TEMAS = {
   car: {
     nome: "Imóveis rurais (CAR)", titulo: "Imóveis do Cadastro Ambiental Rural no entorno do empreendimento",
     base: "satelite", escala: 2500, raio: true, dinamico: true, vetorial: true, opacidade: 1,
-    fonte: "SFB/MGI – Sistema Nacional de Cadastro Ambiental Rural (SICAR), base pública de imóveis",
+    fonte: "Serviço Florestal Brasileiro – Sistema Nacional de Cadastro Ambiental Rural (SICAR), base pública de imóveis",
     camadas() {
       return [new ol.layer.Vector({ className: "tema", source: new ol.source.Vector(), style: estiloClasses(CAR_CLASSES) })];
     },
     async atualizar(camadas) {
       const bb = vistaBBox(0.1);
-      if (bb[2] - bb[0] > 0.3) { temaEstado.aviso = "Aproxime o mapa (até uns 30 km de largura) para carregar os imóveis do CAR."; return; }
+      if (bb[2] - bb[0] > 0.3) { camadas[0].getSource().clear(); camadas[0].unset("bbox"); if (camadas !== temaCamadas) return; temaEstado.vetor = null; temaEstado.aviso = "Aproxime o mapa (até uns 30 km de largura) para carregar os imóveis do CAR."; return; }
       const uf = (estado.municipio?.uf || "").toLowerCase();
-      if (!uf) { temaEstado.aviso = "Marque o ponto para saber o estado e carregar o CAR."; return; }
+      if (!uf) { if (camadas !== temaCamadas) return; temaEstado.aviso = "Marque o ponto para saber o estado e carregar o CAR."; return; }
       const chave = `${uf}|${estado.ponto}|${estado.lote ? turf.area(estado.lote) : 0}`;
       if (camadas[0].get("bbox") && contem(camadas[0].get("bbox"), bb) && camadas[0].get("chave") === chave) return;
       const u = "https://geoserver.car.gov.br/geoserver/sicar/wfs?" + new URLSearchParams({ service: "WFS", version: "2.0.0", request: "GetFeature",
-        typeNames: `sicar:sicar_imoveis_${uf}`, outputFormat: "application/json", srsName: "EPSG:4326", count: "3000",
+        typeNames: `sicar:sicar_imoveis_${uf}`, outputFormat: "application/json", srsName: "EPSG:4326", count: "1500",
         bbox: `${bb[1]},${bb[0]},${bb[3]},${bb[2]},urn:ogc:def:crs:EPSG::4326` });
-      const r = await jsonTempo(u, 45000);
+      let r;
+      try { r = await jsonTempo(u, 45000); }
+      catch (e) {
+        camadas[0].getSource().clear(); camadas[0].unset("bbox");
+        if (camadas !== temaCamadas) return;
+        temaEstado.vetor = null;
+        temaEstado.aviso = "O SICAR não respondeu agora. Tente de novo em instantes ou consulte o imóvel em car.gov.br (Consulta Pública). Se baixar o shapefile do município no SICAR, abra o .zip em “Projeto ou camadas do QGIS”: ele entra no mapa, no PDF e no pacote QGIS.";
+        return;
+      }
+      if (camadas !== temaCamadas) return;
       const ref = estado.lote || (estado.ponto && turf.point(estado.ponto));
       const feats = (r.features || []).filter((f) => f.geometry).map((f) => {
         const p = f.properties;
@@ -691,8 +706,8 @@ const TEMAS = {
       src.clear();
       src.addFeatures(feats.map((f) => fmtGeo.readFeature(f)));
       camadas[0].set("bbox", bb); camadas[0].set("chave", chave);
-      temaEstado.vetor = vetorQGIS(CAR_CLASSES, feats);
-      temaEstado.aviso = feats.length >= 3000 ? "Muitos imóveis neste enquadramento: aproxime o mapa para ver todos." : "";
+      if (camadas !== temaCamadas) return; temaEstado.vetor = vetorQGIS(CAR_CLASSES, feats);
+      if (camadas !== temaCamadas) return; temaEstado.aviso = feats.length >= 1500 ? "Muitos imóveis neste enquadramento: aproxime o mapa para ver todos." : "";
     },
     async legenda(camadas) { return legendaClasses(CAR_CLASSES, camadas[0]); },
     async info(p, camadas) {
@@ -718,7 +733,7 @@ const TEMAS = {
         style: estiloClasses(ACESSO_CLASSES, (f) => (f.get("classe") === "origem" ? f.get("nome") : "")) })];
     },
     async atualizar(camadas) {
-      if (!estado.ponto || !estado.municipio) { temaEstado.aviso = "Marque o ponto para traçar o acesso."; return; }
+      if (!estado.ponto || !estado.municipio) { if (camadas !== temaCamadas) return; temaEstado.aviso = "Marque o ponto para traçar o acesso."; return; }
       const op = $("opAcesso")?.value || "sede", uf = estado.municipio.uf;
       const chave = `${op}|${estado.ponto}`;
       if (camadas[0].get("chave") === chave) return;
@@ -745,8 +760,8 @@ const TEMAS = {
       camadas[0].set("chave", chave);
       camadas[0].set("dados", { nomeOrigem, op, km: rota.distance / 1000, min: rota.duration / 60, principais, reta: turf.distance(turf.point(o), turf.point(estado.ponto)),
                                  legenda: [{ tipo: "linha", stroke: ACESSO_CLASSES[0].stroke, rotulo: rotRota }, { tipo: "bola", fill: ACESSO_CLASSES[1].fill, stroke: "#fff", rotulo: rotOrigem }] });
-      temaEstado.vetor = turf.featureCollection(feats);
-      temaEstado.aviso = "";
+      if (camadas !== temaCamadas) return; temaEstado.vetor = turf.featureCollection(feats);
+      if (camadas !== temaCamadas) return; temaEstado.aviso = "";
       const ext = ol.extent.buffer(src.getExtent(), 0);
       ol.extent.extend(ext, ol.extent.boundingExtent([ol.proj.fromLonLat(estado.ponto)]));
       mapa.getView().fit(ext, { padding: [60, 60, 60, 60], maxZoom: 17 });
@@ -774,7 +789,7 @@ const TEMAS = {
         style: estiloClasses(ENTORNO_CLASSES, (f) => (f.get("classe") !== "raio" && mapa.getView().getResolution() / K < 3 ? f.get("nome") : "")) })];
     },
     async atualizar(camadas) {
-      if (!estado.ponto) { temaEstado.aviso = "Marque o ponto para buscar o entorno."; return; }
+      if (!estado.ponto) { if (camadas !== temaCamadas) return; temaEstado.aviso = "Marque o ponto para buscar o entorno."; return; }
       const R = Number($("opRaioEntorno")?.value || 500), [lon, lat] = estado.ponto;
       const chave = `${R}|${estado.ponto}|${estado.lote ? turf.area(estado.lote) : 0}`;
       if (camadas[0].get("chave") === chave) return;
@@ -806,8 +821,8 @@ const TEMAS = {
       camadas[0].set("raio", R);
       const cl = ENTORNO_CLASSES.map((c) => (c.classe === "raio" ? { ...c, rotulo: `Raio de análise – ${textoDist(R)}` } : c));
       camadas[0].set("classes", cl);
-      temaEstado.vetor = vetorQGIS(cl, todos);
-      temaEstado.aviso = "";
+      if (camadas !== temaCamadas) return; temaEstado.vetor = vetorQGIS(cl, todos);
+      if (camadas !== temaCamadas) return; temaEstado.aviso = "";
       mapa.getView().fit(fmtGeo.readFeature(raio).getGeometry().getExtent(), { padding: [40, 40, 40, 40], maxZoom: 18 });
     },
     async legenda(camadas) { return legendaClasses(camadas[0].get("classes") || ENTORNO_CLASSES, camadas[0]); },
@@ -864,8 +879,8 @@ const TEMAS = {
       const q = [];
       for (let v = ini; v <= mx + passo; v += passo) q.push(v);
       const n = q.length - 1;
-      temaEstado.quebras = q;
-      temaEstado.coresHipso = Array.from({ length: n }, (_, i) => HIPSO_RAMPA[Math.round((i * (HIPSO_RAMPA.length - 2)) / Math.max(1, n - 1))]);
+      if (camadas !== temaCamadas) return; temaEstado.quebras = q;
+      if (camadas !== temaCamadas) return; temaEstado.coresHipso = Array.from({ length: n }, (_, i) => HIPSO_RAMPA[Math.round((i * (HIPSO_RAMPA.length - 2)) / Math.max(1, n - 1))]);
       camadas[0].getSource().changed();
     },
     async legenda() {
@@ -968,7 +983,7 @@ const TEMAS = {
     },
     async atualizar(camadas) {
       const bb = vistaBBox(0.15);
-      if (bb[2] - bb[0] > 4) { temaEstado.aviso = "Aproxime o mapa (menos de 4° de largura) para carregar a geologia."; return; }
+      if (bb[2] - bb[0] > 4) { if (camadas !== temaCamadas) return; temaEstado.aviso = "Aproxime o mapa (menos de 4° de largura) para carregar a geologia."; return; }
       if (camadas[0].get("bbox") && contem(camadas[0].get("bbox"), bb)) return;
       const url = "https://geoservicos.sgb.gov.br/geoserver/ows?service=WFS&version=2.0.0&request=GetFeature" +
         "&typeNames=geosgb:litoestratigrafia_1m&outputFormat=application/json&srsName=EPSG:4326&count=4000" +
@@ -981,7 +996,7 @@ const TEMAS = {
         const sig = pr.sigla || "?";
         if (!cores[sig]) {
           const era = pr.era_max || pr.era_min || "";
-          const baseCor = GEO_ERA[era] || "#d9d9d9";
+          const baseCor = GEO_ERA[era] || GEO_ERA[String(era).normalize("NFD").replace(/[\u0300-\u036f]/g, "")] || "#d9d9d9";
           porEra[era] = (porEra[era] || 0) + 1;
           cores[sig] = variarCor(baseCor, porEra[era] - 1);
         }
@@ -992,8 +1007,8 @@ const TEMAS = {
       src.clear();
       src.addFeatures(feats.map((f) => fmtGeo.readFeature(f)));
       camadas[0].set("bbox", bb);
-      temaEstado.vetor = turf.featureCollection(feats.map((f) => turf.feature(f.geometry, { ...f.properties, rotulo: `${f.properties.sigla} – ${f.properties.nome}` })));
-      temaEstado.aviso = feats.length ? "" : "O SGB não retornou unidades geológicas para este enquadramento.";
+      if (camadas !== temaCamadas) return; temaEstado.vetor = turf.featureCollection(feats.map((f) => turf.feature(f.geometry, { ...f.properties, rotulo: `${f.properties.sigla} – ${f.properties.nome}` })));
+      if (camadas !== temaCamadas) return; temaEstado.aviso = feats.length ? "" : "O SGB não retornou unidades geológicas para este enquadramento.";
     },
     async legenda(camadas) {
       const ext = mapa.getView().calculateExtent(mapa.getSize());
@@ -1028,7 +1043,7 @@ const TEMAS = {
       if (camadas[0].getSource().getFeatures().length) return;
       const d = await dadosBiomas();
       camadas[0].getSource().addFeatures(d.features.map((f) => fmtGeo.readFeature(f)));
-      temaEstado.vetor = turf.featureCollection(d.features.map((f) => turf.feature(f.geometry, {
+      if (camadas !== temaCamadas) return; temaEstado.vetor = turf.featureCollection(d.features.map((f) => turf.feature(f.geometry, {
         Bioma: f.properties.Bioma, rotulo: f.properties.Bioma, cor: BIOMA_COR[f.properties.Bioma] || "#cccccc" })));
     },
     async legenda(camadas) {
@@ -1052,7 +1067,10 @@ const TEMAS = {
           }
         }
       }
-      return f ? [["Bioma no ponto", f.properties.Bioma]] : [];
+      if (!f) return [];
+      const l = [["Bioma no ponto", f.properties.Bioma]];
+      if (/Mata Atl/i.test(f.properties.Bioma)) l.push(["Atenção", "Mata Atlântica: supressão de vegetação nativa segue a Lei 11.428/2006, que vale pelo Mapa da Área de Aplicação do IBGE (não pelo limite do bioma); confira no órgão"]);
+      return l;
     },
   },
 
@@ -1526,7 +1544,7 @@ function ativarTema(id) {
   grupoTema.getLayers().clear();
   temaCamadas = [];
   Object.assign(temaEstado, { id: TEMAS[id] ? id : null, legenda: [], info: [], quadro: null, vetor: null, aviso: "",
-                              quebras: null, coresHipso: null });
+                              quebras: null, coresHipso: null, fontesHidro: null, fbdsMun: null });
   $("bloco-tema").hidden = !TEMAS[id];
   $("tema-opcoes").innerHTML = (TEMAS[id] && TEMAS[id].opcoes) || "";
   if (!TEMAS[id]) { mostrarTema(); return; }
@@ -1545,6 +1563,8 @@ async function atualizarTema() {
   const t = TEMAS[id], seq = ++temaSeq;
   temaEstado.carregando = true;
   mostrarTema();
+  const st = (m, tipo) => { if (seq === temaSeq && window.avisoStatus) window.avisoStatus(m, tipo); };
+  st(`Carregando ${t.nome}…`, "carregando");
   try {
     if (t.atualizar) await t.atualizar(temaCamadas);
     await esperarRender();
@@ -1567,7 +1587,11 @@ async function atualizarTema() {
       temaEstado.info = [];
     }
   } finally {
-    if (seq === temaSeq) { temaEstado.carregando = false; mostrarTema(); }
+    if (seq === temaSeq) {
+      temaEstado.carregando = false; mostrarTema();
+      if (/^Não foi possível|não respondeu|Sem resposta/.test(temaEstado.aviso || "")) st(`${t.nome}: ${temaEstado.aviso}`, "erro");
+      else st(temaEstado.aviso ? `${t.nome}: ${temaEstado.aviso}` : `${t.nome} pronto`);
+    }
   }
 }
 
@@ -1654,8 +1678,12 @@ async function exportarClimograma() {
 }
 
 function corHex(c) {
-  const m = String(c || "").match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-  return m ? hex(+m[1], +m[2], +m[3]) : c;
+  const s = String(c || "").trim();
+  const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if (m) return hex(+m[1], +m[2], +m[3]);
+  if (/^#[0-9a-f]{8}$/i.test(s)) return s.slice(0, 7);        // #RRGGBBAA: o QGIS leria como #AARRGGBB
+  if (/^#[0-9a-f]{3}$/i.test(s)) return "#" + s.slice(1).split("").map((x) => x + x).join("");
+  return c;
 }
 
 function csvClimograma(nm) {

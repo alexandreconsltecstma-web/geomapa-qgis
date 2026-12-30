@@ -8,7 +8,7 @@
   --creme: #f7f1df;
   --texto: #1c2430;
   --suave: #5d6878;
-  --fraco: #8a94a3;
+  --fraco: #667085;
   --borda: #e1e5ea;
   --borda-forte: #cdd3db;
   --fundo: #f3f5f7;
@@ -43,6 +43,7 @@
 }
 
 * { box-sizing: border-box; }
+button, input, select, textarea { font-family: inherit; }
 html, body { margin: 0; height: 100%; }
 body {
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -67,7 +68,7 @@ body {
 .link {
   display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px;
   background: none; border: 0; border-radius: 8px; color: rgba(255,255,255,.82);
-  font: 500 .86rem/1 inherit; cursor: pointer; text-decoration: none;
+  font-weight: 500; font-size: .86rem; line-height: 1; font-family: inherit; cursor: pointer; text-decoration: none;
 }
 .link svg { width: 16px; height: 16px; flex: none; }
 .link:hover { background: rgba(255,255,255,.1); color: #fff; }
@@ -95,7 +96,7 @@ body {
 /* ── campos ──────────────────────────────────────────────────────────── */
 label { display: flex; flex-direction: column; gap: 5px; font-size: .8rem; font-weight: 500; color: var(--suave); }
 input[type=text], input[type=search], input[type=number], select, textarea {
-  font: 400 .88rem/1.3 inherit; color: var(--texto); background: var(--campo);
+  font-weight: 400; font-size: .88rem; line-height: 1.3; font-family: inherit; color: var(--texto); background: var(--campo);
   border: 1px solid var(--borda-forte); border-radius: 8px; padding: 8px 10px; width: 100%;
   transition: border-color .15s, box-shadow .15s;
 }
@@ -113,7 +114,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--verde); width: 16p
 
 /* ── botões ──────────────────────────────────────────────────────────── */
 button {
-  font: 500 .85rem/1.2 inherit; border-radius: 8px; padding: 8px 12px; min-height: 36px; cursor: pointer;
+  font-weight: 500; font-size: .85rem; line-height: 1.2; font-family: inherit; border-radius: 8px; padding: 8px 12px; min-height: 36px; cursor: pointer;
   border: 1px solid var(--borda-forte); background: var(--painel); color: var(--texto);
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   transition: background .15s, border-color .15s, box-shadow .15s;
@@ -136,7 +137,7 @@ button.ativo { background: var(--verde); border-color: var(--verde); color: #fff
 .arquivo { border: 1px dashed var(--borda-forte); border-radius: 8px; padding: 10px; background: var(--fundo); }
 .arquivo input { font-size: .78rem; color: var(--suave); }
 .arquivo input::file-selector-button {
-  font: 500 .78rem inherit; margin-right: 8px; padding: 6px 10px; border-radius: 6px;
+  font-weight: 500; font-size: .78rem; font-family: inherit; margin-right: 8px; padding: 6px 10px; border-radius: 6px;
   border: 1px solid var(--borda-forte); background: var(--painel); color: var(--texto); cursor: pointer;
 }
 
@@ -219,7 +220,7 @@ button.ativo { background: var(--verde); border-color: var(--verde); color: #fff
 .ol-zoom { top: 12px; left: 12px; }
 .ol-zoom button, .ol-control button {
   background: #fff; color: #1c2430; border: 1px solid #d5dae1; box-shadow: 0 1px 3px rgba(16,24,40,.12);
-  width: 32px; height: 32px; min-height: 0; padding: 0; margin: 0; border-radius: 8px; font: 500 1.05rem/1 inherit;
+  width: 32px; height: 32px; min-height: 0; padding: 0; margin: 0; border-radius: 8px; font-weight: 500; font-size: 1.05rem; line-height: 1; font-family: inherit;
 }
 .ol-zoom .ol-zoom-in { border-radius: 8px 8px 0 0; }
 .ol-zoom .ol-zoom-out { border-radius: 0 0 8px 8px; border-top: 0; }
@@ -272,7 +273,7 @@ dialog code { background: var(--fundo); padding: 1px 5px; border-radius: 4px; fo
   .app { grid-template-columns: 1fr; }
   .painel { border-right: 0; order: 2; overflow: visible; padding: 12px 12px 0; }
   .area-mapa { order: 1; }
-  .mapa { height: 58vh; flex: none; }
+  .mapa { height: 58dvh; flex: none; }
   .acoes { position: static; margin: 0 0 14px; border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
   .legenda-mapa { max-height: 36%; max-width: 70%; }
 }
